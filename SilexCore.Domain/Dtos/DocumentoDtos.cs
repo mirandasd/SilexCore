@@ -13,6 +13,8 @@ public record DocumentosPorNegocioResponse
     public string? Validacion { get; init; }
     public string? DocumentoPdf { get; init; }
     public string? DocumentoRespuesta { get; init; }
+    public string? Clave { get; init; }
+    public decimal? Monto { get; init; }
 }
 
 
