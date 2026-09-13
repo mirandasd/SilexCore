@@ -31,6 +31,25 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+app.UseExceptionHandler(errorApp =>
+{
+    // Sin esto, una excepción sin capturar se resuelve como un 500 sin headers de CORS
+    // (ASP.NET Core los limpia al resetear la respuesta), y el navegador lo reporta como
+    // "NetworkError" en vez de un 500 normal -- pasó con /api/certificados/estado.
+    errorApp.Run(async context =>
+    {
+        var origin = context.Request.Headers.Origin.ToString();
+        if (!string.IsNullOrEmpty(origin) && allowedOrigins.Contains(origin))
+        {
+            context.Response.Headers.AccessControlAllowOrigin = origin;
+        }
+
+        context.Response.ContentType = "application/json";
+        context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+        await context.Response.WriteAsJsonAsync(new { mensaje = "Ocurrió un error interno. Intente de nuevo más tarde." });
+    });
+});
+
 app.UseHttpsRedirection();
 
 app.UseCors("SilexApp");
