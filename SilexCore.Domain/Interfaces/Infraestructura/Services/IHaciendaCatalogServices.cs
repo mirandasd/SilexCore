@@ -20,7 +20,7 @@ public interface IHaciendaCatalogServices
     Task<IEnumerable<OpcionDeFacturacionResponse>> ObtenerPorcentajesExoneracionAsync();
     Task<IEnumerable<ProvinciaResponse>> ObtenerProvinciasAsync();
     Task<IEnumerable<OpcionDeFacturacionResponse>> ObtenerTiposComprobanteAsync();
-    Task<IEnumerable<OpcionDeFacturacionResponse>> ObtenerTiposDocumentoExoneracionAsync();
+    Task<IEnumerable<TipoDocumentoExoneracionHaciendaResponse>> ObtenerTiposDocumentoExoneracionAsync();
     Task<IEnumerable<OpcionDeFacturacionResponse>> ObtenerTiposIdentificacionAsync();
     Task<IEnumerable<OpcionDeFacturacionResponse>> ObtenerTiposImpuestoAsync();
     Task<IEnumerable<OpcionDeFacturacionResponse>> ObtenerTiposProcesoAsync();

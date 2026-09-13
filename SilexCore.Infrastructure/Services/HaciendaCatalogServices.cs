@@ -69,10 +69,10 @@ public class HaciendaCatalogServices(IHaciendaCatalogServiceClient catalogServic
         return result.Adapt<IEnumerable<OpcionDeFacturacionConValorResponse>>();
     }
 
-    public async Task<IEnumerable<OpcionDeFacturacionResponse>> ObtenerTiposDocumentoExoneracionAsync()
+    public async Task<IEnumerable<TipoDocumentoExoneracionHaciendaResponse>> ObtenerTiposDocumentoExoneracionAsync()
     {
         var result = await catalogServiceClient.ObtenerTiposDocumentoExoneracionAsync();
-        return result.Adapt<IEnumerable<OpcionDeFacturacionResponse>>();
+        return result.Adapt<IEnumerable<TipoDocumentoExoneracionHaciendaResponse>>();
     }
 
     public async Task<IEnumerable<OpcionDeFacturacionResponse>> ObtenerTiposProcesoAsync()
