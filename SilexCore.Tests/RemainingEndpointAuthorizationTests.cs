@@ -139,4 +139,22 @@ public class RemainingEndpointAuthorizationTests
         var endpoints = EndpointsDe(AppDeAuth());
         Assert.True(RequiereAutenticacion(EndpointDe(endpoints, metodo, ruta)));
     }
+
+    [Theory]
+    [InlineData("POST", "/api/productos/")]
+    [InlineData("PUT", "/api/productos/")]
+    [InlineData("PATCH", "/api/productos/{idOpcionVenta:int}/activar")]
+    [InlineData("DELETE", "/api/productos/{idOpcionVenta:int}")]
+    public void GrupoProductos_RequierePolicyDeAdmin(string metodo, string ruta)
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.Services.AddSingleton(Mock.Of<IOpcionVentaRepository>());
+        var app = builder.Build();
+        new ProductoEndpoints().RegistrarEndpoints(app);
+
+        var endpoints = EndpointsDe(app);
+        var endpoint = EndpointDe(endpoints, metodo, ruta);
+
+        Assert.Contains("RequiereRolAdmin", endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Select(a => a.Policy));
+    }
 }

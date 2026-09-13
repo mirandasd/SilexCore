@@ -12,4 +12,67 @@ public class OpcionVentaRepository(ISqlExecutor sqlExecutor) : IOpcionVentaRepos
 
     public Task<IEnumerable<OpcionVentaResponse>> ObtenerOpcionesPorCategoriaAsync(int idCategoria)
         => sqlExecutor.QueryAsync<OpcionVentaResponse>("ObtenerOpcionesDeVentaPorCategoria", new { IdCategoria = idCategoria }, connectionName: ConnectionNames.Administracion);
+
+    // AgregarOpcionDeVenta no admite CABYS al crear -- si viene en la request,
+    // se asigna aparte con ActualizarCabysEnOpcionDeVenta (mismo SP que usa la
+    // edición), todo dentro de una sola transacción.
+    public Task<AgregarOpcionVentaResponse> AgregarAsync(NewOpcionVentaRequest opcion)
+        => sqlExecutor.ExecuteInTransactionAsync(async tx =>
+        {
+            var creado = await tx.QueryFirstOrDefaultAsync<AgregarOpcionVentaResponse>("AgregarOpcionDeVenta", new
+            {
+                opcion.Codigo,
+                tipo = "04", // único valor que existe hoy en tbl_opcion_venta.tipo
+                opcion.Opcion,
+                opcion.UnidadMedida,
+                opcion.Categoria
+            });
+
+            if (creado is null || creado.IdOpcionVenta <= 0)
+                throw new InvalidOperationException(creado?.Mensaje ?? "No se pudo agregar el producto.");
+
+            if (!string.IsNullOrWhiteSpace(opcion.CodigoCabys))
+            {
+                await tx.ExecuteSpWithOutputAsync("ActualizarCabysEnOpcionDeVenta", new
+                {
+                    IdOpcionVenta = creado.IdOpcionVenta,
+                    opcion.CodigoCabys,
+                    opcion.DetalleCabys
+                });
+            }
+
+            return creado;
+        }, connectionName: ConnectionNames.Administracion);
+
+    public Task<(int RowsAffected, string Mensaje)> ActualizarAsync(UpdateOpcionVentaRequest opcion)
+        => sqlExecutor.ExecuteInTransactionAsync(async tx =>
+        {
+            var (rows, mensaje) = await tx.ExecuteSpWithOutputAsync("ActualizarOpcionDeVenta", new
+            {
+                opcion.IdOpcionVenta,
+                opcion.Codigo,
+                tipo = "04",
+                opcion.Opcion,
+                opcion.UnidadMedida,
+                opcion.Categoria
+            });
+
+            if (rows <= 0)
+                return (rows, mensaje);
+
+            await tx.ExecuteSpWithOutputAsync("ActualizarCabysEnOpcionDeVenta", new
+            {
+                opcion.IdOpcionVenta,
+                opcion.CodigoCabys,
+                opcion.DetalleCabys
+            });
+
+            return (rows, mensaje);
+        }, connectionName: ConnectionNames.Administracion);
+
+    public Task<(int RowsAffected, string Mensaje)> ActivarAsync(int idOpcionVenta)
+        => sqlExecutor.ExecuteSpWithOutputAsync("ActivarOpcionDeVenta", new { idOpcionVenta }, connectionName: ConnectionNames.Administracion);
+
+    public Task<(int RowsAffected, string Mensaje)> DesactivarAsync(int idOpcionVenta)
+        => sqlExecutor.ExecuteSpWithOutputAsync("EliminarOpcionDeVenta", new { idOpcionVenta }, connectionName: ConnectionNames.Administracion);
 }
