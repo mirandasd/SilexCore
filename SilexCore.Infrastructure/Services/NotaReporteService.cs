@@ -34,8 +34,8 @@ public class NotaReporteService(
         var lineas = new List<object>();
         decimal subtotalGeneral = 0, descuentoGeneral = 0, gravadoGeneral = 0, exoneradoGeneral = 0;
 
-        // Mismo cálculo simplificado que FacturaReporteService: la exoneración
-        // mueve el impuesto completo de la línea a "Exonerado", sin prorratear.
+        // Mismo cálculo que FacturaReporteService: solo se exime el porcentaje
+        // real de la exoneración, no el 100% del impuesto de la línea.
         foreach (var d in detalle)
         {
             var lineaSubtotal = d.Cantidad * d.Precio;
@@ -43,8 +43,9 @@ public class NotaReporteService(
             var baseImponible = lineaSubtotal - lineaDescuento;
             var impuestoLinea = baseImponible * d.ValorTarifa / 100m;
 
-            var gravado = d.IdExoneracion > 0 ? 0m : impuestoLinea;
-            var exonerado = d.IdExoneracion > 0 ? impuestoLinea : 0m;
+            var porcentajeExonerado = d.IdExoneracion > 0 ? (d.PorcentajeExoneracion ?? 0) : 0;
+            var exonerado = impuestoLinea * porcentajeExonerado / 100m;
+            var gravado = impuestoLinea - exonerado;
 
             subtotalGeneral += lineaSubtotal;
             descuentoGeneral += lineaDescuento;

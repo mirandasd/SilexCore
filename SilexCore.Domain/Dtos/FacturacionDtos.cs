@@ -151,6 +151,7 @@ public record DetalleFacturaResponse : DetalleFacturaBase
     public string? TipoImpuesto { get; init; }
     public string? TipoTarifa { get; init; }
     public int ValorTarifa { get; init; }
+    public int? PorcentajeExoneracion { get; init; }
 
     //public ExoneracionRequest? Exoneracion { get; init; }
 }

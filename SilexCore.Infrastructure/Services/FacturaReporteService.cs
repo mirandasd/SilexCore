@@ -29,9 +29,11 @@ public class FacturaReporteService(
         var lineas = new List<object>();
         decimal subtotalGeneral = 0, descuentoGeneral = 0, gravadoGeneral = 0, exoneradoGeneral = 0;
 
-        // Cálculo simplificado: si la línea trae exoneración, el impuesto que le
-        // correspondería se mueve completo a "Exonerado" (no se prorratea por
-        // porcentaje de exoneración -- ObtenerDetallePorIdFactura no lo trae hoy).
+        // Si la línea trae exoneración, solo se exime el porcentaje real de esa
+        // exoneración (ej. 13%) -- el resto del impuesto (87%) sigue gravado y
+        // debe reportarse. Antes se movía el 100% del impuesto a "Exonerado" sin
+        // importar el porcentaje real, subreportando el impuesto neto debido en
+        // cualquier exoneración parcial.
         foreach (var d in detalle)
         {
             var lineaSubtotal = d.Cantidad * d.Precio;
@@ -39,8 +41,9 @@ public class FacturaReporteService(
             var baseImponible = lineaSubtotal - lineaDescuento;
             var impuestoLinea = baseImponible * d.ValorTarifa / 100m;
 
-            var gravado = d.IdExoneracion > 0 ? 0m : impuestoLinea;
-            var exonerado = d.IdExoneracion > 0 ? impuestoLinea : 0m;
+            var porcentajeExonerado = d.IdExoneracion > 0 ? (d.PorcentajeExoneracion ?? 0) : 0;
+            var exonerado = impuestoLinea * porcentajeExonerado / 100m;
+            var gravado = impuestoLinea - exonerado;
 
             subtotalGeneral += lineaSubtotal;
             descuentoGeneral += lineaDescuento;
