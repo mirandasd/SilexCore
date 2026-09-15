@@ -32,10 +32,12 @@ public class NotaReporteService(
         var fondoDataUri = await imagenes.ObtenerComoDataUriAsync(entidad?.FondoArchivo);
 
         var lineas = new List<object>();
-        decimal subtotalGeneral = 0, descuentoGeneral = 0, gravadoGeneral = 0, exoneradoGeneral = 0;
+        decimal subtotalGeneral = 0, descuentoGeneral = 0, impuestoGeneral = 0, exoneradoGeneral = 0;
 
-        // Mismo cálculo que FacturaReporteService: solo se exime el porcentaje
-        // real de la exoneración, no el 100% del impuesto de la línea.
+        // Mismo cálculo que FacturaReporteService: se muestra el impuesto
+        // completo (antes de exonerar) y el monto exonerado por separado, para
+        // que el cliente vea las tres cifras (impuesto, exonerado, neto) en vez
+        // de "Gravado"/"Impuesto Neto" repitiendo el mismo valor.
         foreach (var d in detalle)
         {
             var lineaSubtotal = d.Cantidad * d.Precio;
@@ -45,11 +47,10 @@ public class NotaReporteService(
 
             var porcentajeExonerado = d.IdExoneracion > 0 ? (d.PorcentajeExoneracion ?? 0) : 0;
             var exonerado = impuestoLinea * porcentajeExonerado / 100m;
-            var gravado = impuestoLinea - exonerado;
 
             subtotalGeneral += lineaSubtotal;
             descuentoGeneral += lineaDescuento;
-            gravadoGeneral += gravado;
+            impuestoGeneral += impuestoLinea;
             exoneradoGeneral += exonerado;
 
             lineas.Add(new
@@ -61,13 +62,13 @@ public class NotaReporteService(
                 precio_unitario = Formato(d.Precio),
                 subtotal = Formato(lineaSubtotal),
                 descuento = Formato(lineaDescuento),
-                gravado = Formato(gravado),
+                impuesto = Formato(impuestoLinea),
                 exonerado = Formato(exonerado)
             });
         }
 
         var ventaNeta = subtotalGeneral - descuentoGeneral;
-        var impuestoNeto = gravadoGeneral;
+        var impuestoNeto = impuestoGeneral - exoneradoGeneral;
         var total = ventaNeta + impuestoNeto;
 
         var datos = new
@@ -117,7 +118,7 @@ public class NotaReporteService(
                 subtotal = Formato(subtotalGeneral),
                 descuento = Formato(descuentoGeneral),
                 venta_neta = Formato(ventaNeta),
-                gravado = Formato(gravadoGeneral),
+                impuesto = Formato(impuestoGeneral),
                 exonerado = Formato(exoneradoGeneral),
                 impuesto_neto = Formato(impuestoNeto),
                 total = Formato(total)

@@ -27,13 +27,13 @@ public class FacturaReporteService(
         var fondoDataUri = await imagenes.ObtenerComoDataUriAsync(entidad?.FondoArchivo);
 
         var lineas = new List<object>();
-        decimal subtotalGeneral = 0, descuentoGeneral = 0, gravadoGeneral = 0, exoneradoGeneral = 0;
+        decimal subtotalGeneral = 0, descuentoGeneral = 0, impuestoGeneral = 0, exoneradoGeneral = 0;
 
-        // Si la línea trae exoneración, solo se exime el porcentaje real de esa
-        // exoneración (ej. 13%) -- el resto del impuesto (87%) sigue gravado y
-        // debe reportarse. Antes se movía el 100% del impuesto a "Exonerado" sin
-        // importar el porcentaje real, subreportando el impuesto neto debido en
-        // cualquier exoneración parcial.
+        // El impuesto se muestra completo (antes de exonerar) y el monto
+        // exonerado por separado -- así el cliente ve las tres cifras: cuánto
+        // impuesto aplica en total, cuánto se le exoneró, y cuánto termina
+        // pagando neto. Antes solo se mostraba "Gravado" (ya neto) e "Impuesto
+        // Neto" con el mismo valor repetido, sin ver nunca el impuesto bruto.
         foreach (var d in detalle)
         {
             var lineaSubtotal = d.Cantidad * d.Precio;
@@ -43,11 +43,10 @@ public class FacturaReporteService(
 
             var porcentajeExonerado = d.IdExoneracion > 0 ? (d.PorcentajeExoneracion ?? 0) : 0;
             var exonerado = impuestoLinea * porcentajeExonerado / 100m;
-            var gravado = impuestoLinea - exonerado;
 
             subtotalGeneral += lineaSubtotal;
             descuentoGeneral += lineaDescuento;
-            gravadoGeneral += gravado;
+            impuestoGeneral += impuestoLinea;
             exoneradoGeneral += exonerado;
 
             lineas.Add(new
@@ -59,13 +58,13 @@ public class FacturaReporteService(
                 precio_unitario = Formato(d.Precio),
                 subtotal = Formato(lineaSubtotal),
                 descuento = Formato(lineaDescuento),
-                gravado = Formato(gravado),
+                impuesto = Formato(impuestoLinea),
                 exonerado = Formato(exonerado)
             });
         }
 
         var ventaNeta = subtotalGeneral - descuentoGeneral;
-        var impuestoNeto = gravadoGeneral;
+        var impuestoNeto = impuestoGeneral - exoneradoGeneral;
         var total = ventaNeta + impuestoNeto;
 
         var datos = new
@@ -111,7 +110,7 @@ public class FacturaReporteService(
                 subtotal = Formato(subtotalGeneral),
                 descuento = Formato(descuentoGeneral),
                 venta_neta = Formato(ventaNeta),
-                gravado = Formato(gravadoGeneral),
+                impuesto = Formato(impuestoGeneral),
                 exonerado = Formato(exoneradoGeneral),
                 impuesto_neto = Formato(impuestoNeto),
                 total = Formato(total),
