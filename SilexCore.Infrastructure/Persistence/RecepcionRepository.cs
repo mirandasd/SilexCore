@@ -32,4 +32,29 @@ public class RecepcionRepository(ISqlExecutor sqlExecutor): IRecepcionRepository
             EstadoEnvio = estadoEnvio,
             EstadoHacienda = estadoHacienda
         }, connectionName: ConnectionNames.Default);
+
+    public Task<HistoricoRecepcionDto?> ObtenerHistoricoRecepcionPorIdAsync(int idRecepcionDocumento)
+        => sqlExecutor.QueryFirstOrDefaultAsync<HistoricoRecepcionDto?>("ObtenerHistoricoRecepcionPorId", new { pIdRecepcionDocumento = idRecepcionDocumento }, connectionName: ConnectionNames.Default);
+
+    public Task<(int RowsAffected, string Mensaje)> ActualizarEstadoHaciendaHistoricoRecepcionAsync(int idRecepcionDocumento, int estadoHacienda, string pathRespuesta)
+        => sqlExecutor.ExecuteSpWithOutputAsync("SP_ActualizarEstadoHaciendaHistoricoRecepcion", new
+        {
+            pIdRecepcionDocumento = idRecepcionDocumento,
+            pEstadoHacienda = estadoHacienda,
+            pPathRespuesta = pathRespuesta
+        }, connectionName: ConnectionNames.Default);
+
+    public Task<(int RowsAffected, string Mensaje)> ActualizarPdfHistoricoRecepcionAsync(int idRecepcionDocumento, string pathPdf)
+        => sqlExecutor.ExecuteSpWithOutputAsync("SP_ActualizarPdfHistoricoRecepcion", new
+        {
+            pIdRecepcionDocumento = idRecepcionDocumento,
+            PathDocumentoPdf = pathPdf
+        }, connectionName: ConnectionNames.Default);
+
+    public Task<(int RowsAffected, string Mensaje)> MarcarNotificacionRecepcionAsync(int idRecepcionDocumento, string destinatario)
+        => sqlExecutor.ExecuteSpWithOutputAsync("SP_MarcarNotificacionRecepcion", new
+        {
+            pIdRecepcionDocumento = idRecepcionDocumento,
+            Destinatario = destinatario
+        }, connectionName: ConnectionNames.Default);
 }

@@ -11,7 +11,6 @@ public class UsuarioRepository(ISqlExecutor sqlExecutor) : IUsuarioRepository
         => sqlExecutor.ExecuteSpWithOutputAsync("AgregarUsuario", new
         {
             AuthUserId = authUserId,
-            usuario.IdEntidad,
             usuario.NombrePersona,
             pEmail = usuario.Email,
             usuario.Rol,
@@ -39,4 +38,7 @@ public class UsuarioRepository(ISqlExecutor sqlExecutor) : IUsuarioRepository
 
     public Task<ConfiguracionDocumentoResponse?> ObtenerConfiguracionDocumentoAsync()
         => sqlExecutor.QueryFirstOrDefaultAsync<ConfiguracionDocumentoResponse?>("ObtenerConfiguracionDocumento", connectionName: ConnectionNames.Administracion);
+
+    public Task<string?> ObtenerRutaBaseArchivosAsync(int idEntidad)
+        => sqlExecutor.QueryFirstOrDefaultAsync<string?>("SP_ObtenerPathParaAlmacenarArchivosPorNegocio", new { idEntidad }, connectionName: ConnectionNames.Default);
 }

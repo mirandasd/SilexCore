@@ -1,3 +1,4 @@
+using SilexCore.Api.Filters;
 using System.Security.Claims;
 using SilexCore.Api.Interfaces;
 using SilexCore.Domain.Dtos;
@@ -30,6 +31,7 @@ public class AuthEndpoints : IEndpointModule
 
             return Results.Ok(new LoginResponse(tokens, perfil));
         })
+        .Validar<LoginRequest>()
         .WithName("Login");
 
         // Verifica la sesión actual a partir del JWT (no depende de la base de datos de negocio)
@@ -52,6 +54,7 @@ public class AuthEndpoints : IEndpointModule
             var (exito, mensaje, tokens) = await autenticacion.RefrescarTokenAsync(request);
             return exito ? Results.Ok(tokens) : Results.Json(new { mensaje }, statusCode: 401);
         })
+        .Validar<RefreshTokenRequest>()
         .WithName("RefrescarToken");
 
         // Cierra la sesión del usuario autenticado
@@ -80,6 +83,7 @@ public class AuthEndpoints : IEndpointModule
             return Results.Ok(new { mensaje });
         })
         .RequireAuthorization()
+        .Validar<CambiarPasswordRequest>()
         .WithName("CambiarPassword");
 
         // Genera una nueva contraseña temporal y la envía por correo (usuario no autenticado)
@@ -89,6 +93,7 @@ public class AuthEndpoints : IEndpointModule
             await bitacora.RegistrarNegocioBitacoraAsync($"Solicitud de recuperación de contraseña para {request.Email}", mensaje);
             return Results.Ok(new { mensaje });
         })
+        .Validar<OlvidePasswordRequest>()
         .WithName("OlvidePassword");
 
         // Restablece la contraseña usando el token generado por /olvide-password
@@ -105,6 +110,7 @@ public class AuthEndpoints : IEndpointModule
             await bitacora.RegistrarNegocioBitacoraAsync($"Contraseña restablecida para {request.Email}", mensaje);
             return Results.Ok(new { mensaje });
         })
+        .Validar<RestablecerPasswordRequest>()
         .WithName("RestablecerPassword");
     }
 }

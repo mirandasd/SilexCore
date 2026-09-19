@@ -48,7 +48,7 @@ public class OpcionVentaRepositoryTests
         _sqlExecutor.Setup(s => s.QueryFirstOrDefaultAsync<AgregarOpcionVentaResponse>("AgregarOpcionDeVenta", It.IsAny<object>(), It.IsAny<string>(), It.IsAny<CommandType>()))
             .ReturnsAsync(new AgregarOpcionVentaResponse { IdOpcionVenta = 90, Mensaje = "ok" });
 
-        var resultado = await _repo.AgregarAsync(new NewOpcionVentaRequest { Codigo = "0090", Opcion = "Prueba", UnidadMedida = "m³", Categoria = 1 });
+        var resultado = await _repo.AgregarAsync(new NewOpcionVentaRequest { Opcion = "Prueba", UnidadMedida = "m³", Categoria = 1 });
 
         Assert.Equal(90, resultado.IdOpcionVenta);
         _sqlExecutor.Verify(s => s.ExecuteSpWithOutputAsync("ActualizarCabysEnOpcionDeVenta", It.IsAny<object>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
@@ -63,7 +63,7 @@ public class OpcionVentaRepositoryTests
         _sqlExecutor.Setup(s => s.ExecuteSpWithOutputAsync("ActualizarCabysEnOpcionDeVenta", It.IsAny<object>(), It.IsAny<string>(), It.IsAny<string>()))
             .ReturnsAsync((1, "ok"));
 
-        await _repo.AgregarAsync(new NewOpcionVentaRequest { Codigo = "0091", Opcion = "Prueba", UnidadMedida = "m³", Categoria = 1, CodigoCabys = "1531002000000", DetalleCabys = "Arena natural" });
+        await _repo.AgregarAsync(new NewOpcionVentaRequest { Opcion = "Prueba", UnidadMedida = "m³", Categoria = 1, CodigoCabys = "1531002000000", DetalleCabys = "Arena natural" });
 
         _sqlExecutor.Verify(s => s.ExecuteSpWithOutputAsync("ActualizarCabysEnOpcionDeVenta",
             It.Is<object>(p =>
@@ -80,7 +80,7 @@ public class OpcionVentaRepositoryTests
             .ReturnsAsync((AgregarOpcionVentaResponse?)null);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            _repo.AgregarAsync(new NewOpcionVentaRequest { Codigo = "0099", Opcion = "Prueba", UnidadMedida = "m³", Categoria = 1 }));
+            _repo.AgregarAsync(new NewOpcionVentaRequest { Opcion = "Prueba", UnidadMedida = "m³", Categoria = 1 }));
     }
 
     [Fact]

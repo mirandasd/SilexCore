@@ -1,6 +1,8 @@
-﻿using System.Text.Json;
+﻿using SilexCore.Api.Filters;
+using System.Text.Json;
 using SilexCore.Api.Interfaces;
 using SilexCore.Domain.Dtos;
+using SilexCore.Domain.Exceptions;
 using SilexCore.Domain.Interfaces.Infraestructura.Persistence;
 using SilexCore.Domain.Interfaces.Infraestructura.Services;
 
@@ -75,7 +77,8 @@ namespace SilexCore.Api.Endpoints.v1
             {
                 var (rows, mensaje) = await facturaRepo.AgregarExoneracionAsync(exoneracion);
                 return rows > 0 ? Results.Ok(new { idExoneracion = mensaje }) : Results.BadRequest(mensaje);
-            });
+            })
+            .Validar<ExoneracionRequest>();
 
             // Registra la factura completa: cliente (se crea si hace falta), consecutivo,
             // encabezado, detalle (con o sin exoneración por línea) y actualiza el
@@ -90,12 +93,13 @@ namespace SilexCore.Api.Endpoints.v1
                         $"Factura registrada: consecutivo {resultado.Consecutivo}, cliente {resultado.IdCliente}", payload);
                     return Results.Created($"/api/factura/{resultado.IdFactura}", resultado);
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ex is InvalidOperationException or ErrorExternoException)
                 {
                     await bitacora.RegistrarErrorBitacoraAsync($"Error al registrar factura: {ex.Message}", payload);
-                    return Results.BadRequest(new { mensaje = ex.Message });
+                    return Results.BadRequest(new { mensaje = ex.MensajeParaUsuario() });
                 }
             })
+            .Validar<RegistrarFacturaRequest>()
             .WithName("RegistrarFactura");
 
             // Envía una factura ya registrada a Hacienda (firma + envío vía
@@ -109,13 +113,73 @@ namespace SilexCore.Api.Endpoints.v1
                         $"Factura {idFactura} enviada a Hacienda: clave {resultado.Clave}, estado {resultado.Estado}", string.Empty);
                     return Results.Ok(resultado);
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ex is InvalidOperationException or ErrorExternoException)
                 {
                     await bitacora.RegistrarErrorBitacoraAsync($"Error al enviar la factura {idFactura} a Hacienda: {ex.Message}", string.Empty);
-                    return Results.BadRequest(new { mensaje = ex.Message });
+                    return Results.BadRequest(new { mensaje = ex.MensajeParaUsuario() });
                 }
             })
             .WithName("EnviarFactura");
+
+            // Solo CONSULTA el estado actual en Hacienda (GET, vía InvoicingService),
+            // sin reenviar nada ni tocar facturacionfacturahst -- para el botón
+            // "Validar" sobre un documento Pendiente que ya se envió y podría seguir
+            // "procesando" en la cola de Hacienda.
+            grupo.MapGet("/{idFactura:int}/validar", async (int idFactura, IFacturaEnvioService facturaEnvio, IBitacoraService bitacora) =>
+            {
+                try
+                {
+                    var resultado = await facturaEnvio.ValidarEstadoFacturaAsync(idFactura);
+                    await bitacora.RegistrarNegocioBitacoraAsync(
+                        $"Estado consultado en Hacienda para la factura {idFactura}: {resultado.Estado}", string.Empty);
+                    return Results.Ok(resultado);
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or ErrorExternoException)
+                {
+                    await bitacora.RegistrarErrorBitacoraAsync($"Error al consultar el estado de la factura {idFactura} en Hacienda: {ex.Message}", string.Empty);
+                    return Results.BadRequest(new { mensaje = ex.MensajeParaUsuario() });
+                }
+            })
+            .WithName("ValidarEstadoFactura");
+
+            // Respuesta de Hacienda ya guardada (DetalleMensaje del XML) -- para ver rápido
+            // por qué una factura fue rechazada. No consulta a Hacienda (eso es /validar).
+            grupo.MapGet("/{idFactura:int}/respuesta-hacienda", async (int idFactura, IRespuestaHaciendaService respuestas, IBitacoraService bitacora) =>
+            {
+                try
+                {
+                    return Results.Ok(await respuestas.ObtenerFacturaAsync(idFactura));
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or ErrorExternoException)
+                {
+                    await bitacora.RegistrarErrorBitacoraAsync($"Error al leer la respuesta de Hacienda de la factura {idFactura}: {ex.Message}", string.Empty);
+                    return Results.BadRequest(new { mensaje = ex.MensajeParaUsuario() });
+                }
+            })
+            .WithName("RespuestaHaciendaFactura");
+
+            // Reenvía únicamente el correo al cliente (PDF/XML/Respuesta adjuntos),
+            // sin tocar Hacienda -- para cuando el envío ya quedó Aceptado pero el
+            // correo falló o el cliente tiene el buzón lleno. `forzar: true` es la
+            // única diferencia con la notificación que corre sola dentro de /enviar:
+            // reenvía sin importar si ya se había notificado antes.
+            grupo.MapPost("/{idFactura:int}/notificar", async (int idFactura, NotificarFacturaRequest? body, IFacturaNotificacionService facturaNotificacion, IBitacoraService bitacora) =>
+            {
+                try
+                {
+                    var resultado = await facturaNotificacion.NotificarFacturaAsync(idFactura, forzar: true, body?.Correo);
+                    await bitacora.RegistrarNegocioBitacoraAsync(
+                        $"Notificación reenviada para la factura {idFactura} a {resultado.Destinatario}", string.Empty);
+                    return Results.Ok(resultado);
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or ErrorExternoException)
+                {
+                    await bitacora.RegistrarErrorBitacoraAsync($"Error al notificar la factura {idFactura}: {ex.Message}", string.Empty);
+                    return Results.BadRequest(new { mensaje = ex.MensajeParaUsuario() });
+                }
+            })
+            .ValidarSiHayCuerpo<NotificarFacturaRequest>()
+            .WithName("NotificarFactura");
 
             // Representación gráfica (PDF/HTML) de la factura, vía ReportingService
             grupo.MapGet("/{idFactura:int}/reporte", async (int idFactura, string? formato, IFacturaReporteService reporteService) =>

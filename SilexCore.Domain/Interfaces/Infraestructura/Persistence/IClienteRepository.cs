@@ -6,6 +6,7 @@ public interface IClienteRepository
 {
     Task<(int RowsAffected, string Mensaje)> ActivarClienteAsync(int idCliente);
     Task<(int RowsAffected, string Mensaje)> ActualizarClienteAsync(UpdateClienteRequest cliente);
+    Task ActualizarDatosHaciendaAsync(int idCliente, ActualizarDatosHaciendaRequest datos);
     Task<(int RowsAffected, string Mensaje)> AgregarClienteActividadAsync(NewClienteActividadRequest actividad);
     Task<AgregarClienteResponse> AgregarClienteAsync(NewClienteRequest cliente);
     Task<(int RowsAffected, string Mensaje)> AgregarClienteRegimenAsync(NewClienteRegimenRequest regimen);

@@ -1,3 +1,4 @@
+using SilexCore.Api.Filters;
 using System.Security.Claims;
 using System.Text.Json;
 using SilexCore.Api.Interfaces;
@@ -23,15 +24,6 @@ public class UsuarioEndpoints : IEndpointModule
         })
         .RequireAuthorization("RequiereRolAdmin")
         .WithName("ListarUsuarios");
-
-        // Negocios disponibles para asignar al crear un usuario
-        grupo.MapGet("/negocios", async (IUsuarioRepository usuarioRepo) =>
-        {
-            var negocios = await usuarioRepo.ListarNegociosAsync();
-            return Results.Ok(negocios);
-        })
-        .RequireAuthorization("RequiereRolAdmin")
-        .WithName("ListarNegociosParaUsuario");
 
         // --- REGISTRO (flujo: identidad en AuthService + perfil local en SilexCore) ---
 
@@ -59,6 +51,7 @@ public class UsuarioEndpoints : IEndpointModule
             return Results.Created("/api/usuario/registro", new { mensaje = "Usuario registrado correctamente. Se enviaron las credenciales temporales por correo." });
         })
         .RequireAuthorization("RequiereRolAdmin")
+        .Validar<RegistrarUsuarioRequest>()
         .WithName("RegistrarUsuario");
 
         // --- PERFIL ---
@@ -117,6 +110,7 @@ public class UsuarioEndpoints : IEndpointModule
             await bitacora.RegistrarNegocioBitacoraAsync($"Perfil actualizado: {perfil.IdUsuario}", payload);
             return Results.Ok(new { mensaje });
         })
+        .Validar<ActualizarPerfilRequest>()
         .WithName("ActualizarPerfil");
     }
 }

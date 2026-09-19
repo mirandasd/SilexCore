@@ -51,6 +51,10 @@ public class EndpointAuthorizationTests
     [Theory]
     [InlineData("GET", "/api/factura/negocio/{idEntidad:int}")]
     [InlineData("POST", "/api/factura/")]
+    [InlineData("POST", "/api/factura/{idFactura:int}/enviar")]
+    [InlineData("GET", "/api/factura/{idFactura:int}/validar")]
+    [InlineData("GET", "/api/factura/{idFactura:int}/respuesta-hacienda")]
+    [InlineData("POST", "/api/factura/{idFactura:int}/notificar")]
     public void GrupoFactura_RequiereAutenticacion(string metodo, string ruta)
     {
         var builder = WebApplication.CreateBuilder();
@@ -58,6 +62,8 @@ public class EndpointAuthorizationTests
         builder.Services.AddSingleton(Mock.Of<IBitacoraService>());
         builder.Services.AddSingleton(Mock.Of<IFacturaEnvioService>());
         builder.Services.AddSingleton(Mock.Of<IFacturaReporteService>());
+        builder.Services.AddSingleton(Mock.Of<IFacturaNotificacionService>());
+        builder.Services.AddSingleton(Mock.Of<IRespuestaHaciendaService>());
         var app = builder.Build();
         new FacturaEndpoints().RegistrarEndpoints(app);
 
@@ -68,11 +74,13 @@ public class EndpointAuthorizationTests
     [Theory]
     [InlineData("GET", "/api/cliente/")]
     [InlineData("POST", "/api/cliente/")]
+    [InlineData("PUT", "/api/cliente/{idCliente:int}/hacienda")]
     [InlineData("DELETE", "/api/cliente/{idCliente:int}")]
     public void GrupoCliente_RequiereAutenticacion(string metodo, string ruta)
     {
         var builder = WebApplication.CreateBuilder();
         builder.Services.AddSingleton(Mock.Of<IClienteRepository>());
+        builder.Services.AddSingleton(Mock.Of<IBitacoraService>());
         var app = builder.Build();
         new ClienteEndpoints().RegistrarEndpoints(app);
 

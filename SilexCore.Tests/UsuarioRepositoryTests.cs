@@ -28,7 +28,6 @@ public class UsuarioRepositoryTests
     {
         var usuario = new RegistrarUsuarioRequest
         {
-            IdEntidad = 1,
             NombrePersona = "Cajero Prueba",
             Email = "cajero@silexcore.test",
             Rol = "Cajero"

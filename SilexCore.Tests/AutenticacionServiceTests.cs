@@ -18,7 +18,6 @@ public class AutenticacionServiceTests
 {
     private static RegistrarUsuarioRequest NuevoUsuarioDePrueba() => new()
     {
-        IdEntidad = 1,
         NombrePersona = "Cajero Prueba",
         Email = "cajero.prueba@silexcore.test",
         Rol = "Cajero"

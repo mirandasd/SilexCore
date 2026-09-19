@@ -57,7 +57,7 @@ public class FacturaReporteServiceTests
     }
 
     [Fact]
-    public async Task GenerarReporteAsync_UnaLineaSinExoneracion_TodoElImpuestoQuedaComoGravado()
+    public async Task GenerarReporteAsync_UnaLineaSinExoneracion_NadaSeExoneraYElImpuestoNetoEsElCompleto()
     {
         SetupFactura(Factura(), new DetalleFacturaResponse
         {
@@ -76,12 +76,13 @@ public class FacturaReporteServiceTests
 
         await _service.GenerarReporteAsync(1);
 
-        // subtotal = 2*100 = 200; sin descuento; impuesto = 200*13% = 26 (todo gravado)
+        // subtotal = 2*100 = 200; sin descuento; impuesto = 200*13% = 26, sin exonerar => impuesto neto = 26
         Assert.NotNull(datosCapturados);
         var totales = AnonymousObjectAssert.Prop(datosCapturados, "totales");
         Assert.Equal("200.00", AnonymousObjectAssert.Prop(totales, "subtotal"));
-        Assert.Equal("26.00", AnonymousObjectAssert.Prop(totales, "gravado"));
+        Assert.Equal("26.00", AnonymousObjectAssert.Prop(totales, "impuesto"));
         Assert.Equal("0.00", AnonymousObjectAssert.Prop(totales, "exonerado"));
+        Assert.Equal("26.00", AnonymousObjectAssert.Prop(totales, "impuesto_neto"));
         Assert.Equal("226.00", AnonymousObjectAssert.Prop(totales, "total"));
     }
 
@@ -91,6 +92,7 @@ public class FacturaReporteServiceTests
         SetupFactura(Factura(), new DetalleFacturaResponse
         {
             IdExoneracion = 42, // > 0 => exonerada
+            PorcentajeExoneracion = 13, // puntos de tarifa: 13 sobre una línea al 13% = todo el impuesto
             Cantidad = 1,
             Precio = 1000m,
             PorcentajeDescuento = 0,
@@ -106,9 +108,10 @@ public class FacturaReporteServiceTests
         await _service.GenerarReporteAsync(1);
 
         var totales = AnonymousObjectAssert.Prop(datosCapturados, "totales");
-        Assert.Equal("0.00", AnonymousObjectAssert.Prop(totales, "gravado"));
+        Assert.Equal("130.00", AnonymousObjectAssert.Prop(totales, "impuesto"));
         Assert.Equal("130.00", AnonymousObjectAssert.Prop(totales, "exonerado"));
-        // El impuesto exonerado no se suma al total a pagar (impuesto_neto = solo gravado).
+        // El impuesto exonerado no se suma al total a pagar (impuesto_neto = impuesto - exonerado).
+        Assert.Equal("0.00", AnonymousObjectAssert.Prop(totales, "impuesto_neto"));
         Assert.Equal("1,000.00", AnonymousObjectAssert.Prop(totales, "total"));
     }
 
@@ -136,7 +139,65 @@ public class FacturaReporteServiceTests
         var totales = AnonymousObjectAssert.Prop(datosCapturados, "totales");
         Assert.Equal("10.00", AnonymousObjectAssert.Prop(totales, "descuento"));
         Assert.Equal("90.00", AnonymousObjectAssert.Prop(totales, "venta_neta"));
-        Assert.Equal("11.70", AnonymousObjectAssert.Prop(totales, "gravado"));
+        Assert.Equal("11.70", AnonymousObjectAssert.Prop(totales, "impuesto"));
+    }
+
+    [Fact]
+    public async Task GenerarReporteAsync_UnaExoneracionParcial_ExoneraPuntosDeTarifaSobreLaBase()
+    {
+        SetupFactura(Factura(), new DetalleFacturaResponse
+        {
+            IdExoneracion = 42,
+            PorcentajeExoneracion = 8,
+            Cantidad = 1,
+            Precio = 1000m,
+            PorcentajeDescuento = 0,
+            ValorTarifa = 13
+        });
+
+        object? datosCapturados = null;
+        _reportes
+            .Setup(r => r.GenerarReporteAsync("Factura", It.IsAny<object>(), "pdf"))
+            .Callback<string, object, string>((_, datos, _) => datosCapturados = datos)
+            .ReturnsAsync(([], "application/pdf"));
+
+        await _service.GenerarReporteAsync(1);
+
+        // impuesto = 1000 x 13% = 130; exonerado = base x 8% = 80 (igual que MontoExoneracion del XML);
+        // impuesto neto = 130 - 80 = 50; total = 1000 + 50
+        var totales = AnonymousObjectAssert.Prop(datosCapturados, "totales");
+        Assert.Equal("130.00", AnonymousObjectAssert.Prop(totales, "impuesto"));
+        Assert.Equal("80.00", AnonymousObjectAssert.Prop(totales, "exonerado"));
+        Assert.Equal("50.00", AnonymousObjectAssert.Prop(totales, "impuesto_neto"));
+        Assert.Equal("1,050.00", AnonymousObjectAssert.Prop(totales, "total"));
+    }
+
+    [Fact]
+    public async Task GenerarReporteAsync_PorcentajeMayorQueLaTarifa_NuncaExoneraMasQueElImpuesto()
+    {
+        // Dato heredado (ej. 100) que no son puntos de tarifa: el PDF no muestra impuesto neto negativo.
+        SetupFactura(Factura(), new DetalleFacturaResponse
+        {
+            IdExoneracion = 42,
+            PorcentajeExoneracion = 100,
+            Cantidad = 1,
+            Precio = 1000m,
+            PorcentajeDescuento = 0,
+            ValorTarifa = 13
+        });
+
+        object? datosCapturados = null;
+        _reportes
+            .Setup(r => r.GenerarReporteAsync("Factura", It.IsAny<object>(), "pdf"))
+            .Callback<string, object, string>((_, datos, _) => datosCapturados = datos)
+            .ReturnsAsync(([], "application/pdf"));
+
+        await _service.GenerarReporteAsync(1);
+
+        var totales = AnonymousObjectAssert.Prop(datosCapturados, "totales");
+        Assert.Equal("130.00", AnonymousObjectAssert.Prop(totales, "exonerado"));
+        Assert.Equal("0.00", AnonymousObjectAssert.Prop(totales, "impuesto_neto"));
+        Assert.Equal("1,000.00", AnonymousObjectAssert.Prop(totales, "total"));
     }
 
     [Fact]

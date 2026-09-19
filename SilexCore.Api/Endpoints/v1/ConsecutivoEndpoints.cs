@@ -1,3 +1,4 @@
+using SilexCore.Api.Filters;
 ﻿using SilexCore.Api.Interfaces;
 using SilexCore.Domain.Dtos;
 using SilexCore.Domain.Interfaces.Infraestructura.Persistence;
@@ -37,6 +38,7 @@ public class ConsecutivoEndpoints : IEndpointModule
                 ? Results.Ok(new { Mensaje = mensaje, FilasAfectadas = rowsAffected })
                 : Results.BadRequest(new { Mensaje = mensaje });
         })
+        .Validar<ActualizarConsecutivoRequest>()
         .WithName("ActualizarConsecutivo");
 
         // PUT: /api/consecutivo/negocio/5/tipo/1

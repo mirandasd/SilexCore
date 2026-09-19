@@ -98,6 +98,54 @@ public class FacturaRepositoryTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => _repo.RegistrarFacturaCompletaAsync(RequestBase(idClienteExistente: 0)));
     }
 
+    private static RegistrarFacturaRequest RequestConCorreo(int idCliente, string? correo)
+        => RequestBase(idCliente) with { Cliente = new ClienteFacturaRequest { IdCliente = idCliente, Correo = correo } };
+
+    [Theory]
+    [InlineData("diegoms01@")]
+    [InlineData("sin-arroba.com")]
+    [InlineData("a@b")]
+    public async Task RegistrarFacturaCompletaAsync_CorreoConFormatoInvalido_LanzaSinRegistrarNada(string correo)
+    {
+        SetupConsecutivo();
+        SetupAgregarFactura();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _repo.RegistrarFacturaCompletaAsync(RequestConCorreo(10, correo)));
+
+        _sqlExecutor.Verify(s => s.ExecuteSpWithOutputAsync("sw_cliente.ActualizarCorreoCliente", It.IsAny<object>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        _sqlExecutor.Verify(s => s.ExecuteSpWithOutputAsync("AgregarFactura", It.IsAny<object>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task RegistrarFacturaCompletaAsync_ClienteExistenteConCorreoNuevo_ActualizaElCorreoDelCliente()
+    {
+        SetupConsecutivo();
+        SetupAgregarFactura();
+        SetupDetalle();
+        SetupActualizarConsecutivo();
+
+        await _repo.RegistrarFacturaCompletaAsync(RequestConCorreo(10, "  nuevo@cliente.com "));
+
+        _sqlExecutor.Verify(s => s.ExecuteSpWithOutputAsync("sw_cliente.ActualizarCorreoCliente", It.Is<object>(p => p.ToString()!.Contains("nuevo@cliente.com") && !p.ToString()!.Contains("  nuevo")), It.IsAny<string>(), It.IsAny<string>()), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task RegistrarFacturaCompletaAsync_ClienteExistenteSinCorreo_RegistraIgualYConservaElGuardado(string? correo)
+    {
+        SetupConsecutivo();
+        SetupAgregarFactura();
+        SetupDetalle();
+        SetupActualizarConsecutivo();
+
+        var resultado = await _repo.RegistrarFacturaCompletaAsync(RequestConCorreo(10, correo));
+
+        Assert.Equal(500, resultado.IdFactura);
+        _sqlExecutor.Verify(s => s.ExecuteSpWithOutputAsync("sw_cliente.ActualizarCorreoCliente", It.IsAny<object>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+
     [Fact]
     public async Task RegistrarFacturaCompletaAsync_SinConsecutivoConfigurado_Lanza()
     {

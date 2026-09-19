@@ -87,3 +87,12 @@ public record NewClienteRegimenRequest : Regimen
 {
     public int IdCliente { get; init; } = 0;
 }
+
+// Régimen y actividades VIGENTES de un cliente según Hacienda (consulta que hace silex-app a la API
+// pública del Ministerio): sirve para completar clientes anteriores a la integración con Hacienda sin
+// tener que volver a crearlos. Actividad.Estado = activa en Hacienda; las que Hacienda ya no lista se quitan.
+public record ActualizarDatosHaciendaRequest
+{
+    public Regimen? Regimen { get; init; }
+    public List<Actividad> Actividades { get; init; } = new();
+}

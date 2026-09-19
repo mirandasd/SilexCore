@@ -1,3 +1,4 @@
+using SilexCore.Api.Filters;
 using MySql.Data.MySqlClient;
 using SilexCore.Api.Interfaces;
 using SilexCore.Domain.Dtos;
@@ -36,6 +37,7 @@ public class ProductoEndpoints : IEndpointModule
                 return Results.BadRequest(new { mensaje = ex.Message });
             }
         })
+        .Validar<NewOpcionVentaRequest>()
         .WithName("AgregarProducto");
 
         grupo.MapPut("/", async (UpdateOpcionVentaRequest producto, IOpcionVentaRepository repo) =>
@@ -50,6 +52,7 @@ public class ProductoEndpoints : IEndpointModule
                 return Results.BadRequest(new { mensaje = ex.Message });
             }
         })
+        .Validar<UpdateOpcionVentaRequest>()
         .WithName("ActualizarProducto");
 
         grupo.MapPatch("/{idOpcionVenta:int}/activar", async (int idOpcionVenta, IOpcionVentaRepository repo) =>

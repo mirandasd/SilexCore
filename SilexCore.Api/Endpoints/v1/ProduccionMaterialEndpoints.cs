@@ -1,3 +1,4 @@
+using SilexCore.Api.Filters;
 using System.Text.Json;
 using SilexCore.Api.Interfaces;
 using SilexCore.Domain.Dtos;
@@ -75,6 +76,7 @@ public class ProduccionMaterialEndpoints : IEndpointModule
             await bitacora.RegistrarNegocioBitacoraAsync($"Producción de material registrada para negocio {registro.IdEntidad}", payload);
             return Results.Created($"/api/produccion-material/{resultado.IdProduccion}", resultado);
         })
+        .Validar<ProduccionMaterialRequest>()
         .WithName("AgregarProduccionMaterial");
 
         grupo.MapPut("/", async (ActualizarProduccionMaterialRequest registro, IProduccionMaterialRepository repo, IBitacoraService bitacora) =>
@@ -91,6 +93,7 @@ public class ProduccionMaterialEndpoints : IEndpointModule
             await bitacora.RegistrarNegocioBitacoraAsync($"Producción de material actualizada: {registro.IdProduccion}", payload);
             return Results.Ok(new { mensaje });
         })
+        .Validar<ActualizarProduccionMaterialRequest>()
         .WithName("ActualizarProduccionMaterial");
     }
 }

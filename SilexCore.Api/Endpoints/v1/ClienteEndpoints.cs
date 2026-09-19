@@ -1,6 +1,9 @@
-﻿using SilexCore.Api.Interfaces;
+﻿using SilexCore.Api.Filters;
+using SilexCore.Api.Interfaces;
 using SilexCore.Domain.Dtos;
+using SilexCore.Domain.Exceptions;
 using SilexCore.Domain.Interfaces.Infraestructura.Persistence;
+using SilexCore.Domain.Interfaces.Infraestructura.Services;
 
 namespace SilexCore.Api.Endpoints.v1
 {
@@ -51,21 +54,24 @@ namespace SilexCore.Api.Endpoints.v1
                 return resultado.IdCliente > 0
                     ? Results.Created($"/api/cliente/{resultado.IdCliente}", resultado)
                     : Results.BadRequest(new { mensaje = resultado.Mensaje });
-            });
+            })
+            .Validar<NewClienteRequest>();
 
             // Agregar régimen a cliente
             grupo.MapPost("/regimen", async (NewClienteRegimenRequest regimen, IClienteRepository clienteRepo) =>
             {
                 var (rows, mensaje) = await clienteRepo.AgregarClienteRegimenAsync(regimen);
                 return rows > 0 ? Results.Ok(mensaje) : Results.BadRequest(mensaje);
-            });
+            })
+            .Validar<NewClienteRegimenRequest>();
 
             // Agregar actividad a cliente
             grupo.MapPost("/actividad", async (NewClienteActividadRequest actividad, IClienteRepository clienteRepo) =>
             {
                 var (rows, mensaje) = await clienteRepo.AgregarClienteActividadAsync(actividad);
                 return rows > 0 ? Results.Ok(mensaje) : Results.BadRequest(mensaje);
-            });
+            })
+            .Validar<NewClienteActividadRequest>();
 
             // --- ACTUALIZACIÓN (PUT / PATCH) ---
 
@@ -74,7 +80,28 @@ namespace SilexCore.Api.Endpoints.v1
             {
                 var (rows, mensaje) = await clienteRepo.ActualizarClienteAsync(cliente);
                 return rows > 0 ? Results.Ok(mensaje) : Results.BadRequest(mensaje);
-            });
+            })
+            .Validar<UpdateClienteRequest>();
+
+            // Completa/actualiza régimen y actividades con lo que dice Hacienda -- para clientes
+            // anteriores a la integración (sin actividades no se les puede facturar). Devuelve el
+            // cliente ya actualizado.
+            grupo.MapPut("/{idCliente:int}/hacienda", async (int idCliente, ActualizarDatosHaciendaRequest datos, IClienteRepository clienteRepo, IBitacoraService bitacora) =>
+            {
+                try
+                {
+                    await clienteRepo.ActualizarDatosHaciendaAsync(idCliente, datos);
+                    await bitacora.RegistrarNegocioBitacoraAsync(
+                        $"Datos de Hacienda actualizados para el cliente {idCliente}: {datos.Actividades.Count} actividad(es)", string.Empty);
+                    return Results.Ok(await clienteRepo.ObtenerClientePorIdAsync(idCliente));
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or ErrorExternoException)
+                {
+                    await bitacora.RegistrarErrorBitacoraAsync($"Error al actualizar los datos de Hacienda del cliente {idCliente}: {ex.Message}", string.Empty);
+                    return Results.BadRequest(new { mensaje = ex.MensajeParaUsuario() });
+                }
+            })
+            .Validar<ActualizarDatosHaciendaRequest>();
 
             // Activar cliente (Cambio de estado puntual -> Patch)
             grupo.MapPatch("/{idCliente:int}/activar", async (int idCliente, IClienteRepository clienteRepo) =>

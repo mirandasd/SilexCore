@@ -27,6 +27,7 @@ public static class InfraestructureConfiguration
         services.AddScoped<IUsuarioRepository, UsuarioRepository>();
         services.AddScoped<IProduccionMaterialRepository, ProduccionMaterialRepository>();
         services.AddScoped<IOpcionVentaRepository, OpcionVentaRepository>();
+        services.AddScoped<IReporteFiscalRepository, ReporteFiscalRepository>();
 
         #endregion Persistence
 
@@ -80,6 +81,14 @@ public static class InfraestructureConfiguration
         services.AddScoped<INotaEnvioService, NotaEnvioService>();
         services.AddScoped<IRecepcionEnvioService, RecepcionEnvioService>();
         services.AddScoped<ICertificadoConsultaService, CertificadoConsultaService>();
+        services.AddScoped<IArchivoDocumentoService, ArchivoDocumentoService>();
+        services.AddScoped<IRespuestaHaciendaService, RespuestaHaciendaService>();
+        services.AddScoped<IFacturaArchivoService, FacturaArchivoService>();
+        services.AddScoped<IFacturaNotificacionService, FacturaNotificacionService>();
+        services.AddScoped<INotaArchivoService, NotaArchivoService>();
+        services.AddScoped<INotaNotificacionService, NotaNotificacionService>();
+        services.AddScoped<IRecepcionArchivoService, RecepcionArchivoService>();
+        services.AddScoped<IRecepcionNotificacionService, RecepcionNotificacionService>();
 
         #endregion Servicios Internos
 

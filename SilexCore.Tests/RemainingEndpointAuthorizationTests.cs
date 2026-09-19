@@ -60,6 +60,9 @@ public class RemainingEndpointAuthorizationTests
     [InlineData("GET", "/api/nota/negocio/{idEntidad:int}")]
     [InlineData("POST", "/api/nota/")]
     [InlineData("POST", "/api/nota/{idNota:int}/enviar")]
+    [InlineData("GET", "/api/nota/{idNota:int}/validar")]
+    [InlineData("GET", "/api/nota/{idNota:int}/respuesta-hacienda")]
+    [InlineData("POST", "/api/nota/{idNota:int}/notificar")]
     public void GrupoNota_RequiereAutenticacion(string metodo, string ruta)
     {
         var builder = WebApplication.CreateBuilder();
@@ -67,6 +70,8 @@ public class RemainingEndpointAuthorizationTests
         builder.Services.AddSingleton(Mock.Of<IBitacoraService>());
         builder.Services.AddSingleton(Mock.Of<INotaReporteService>());
         builder.Services.AddSingleton(Mock.Of<INotaEnvioService>());
+        builder.Services.AddSingleton(Mock.Of<INotaNotificacionService>());
+        builder.Services.AddSingleton(Mock.Of<IRespuestaHaciendaService>());
         var app = builder.Build();
         new NotaEndpoints().RegistrarEndpoints(app);
 
@@ -94,14 +99,18 @@ public class RemainingEndpointAuthorizationTests
     [InlineData("GET", "/api/recepcion/negocio/{idEntidad:int}")]
     [InlineData("POST", "/api/recepcion/")]
     [InlineData("POST", "/api/recepcion/{idRecepcionDocumento:int}/enviar")]
+    [InlineData("GET", "/api/recepcion/{idRecepcionDocumento:int}/validar")]
+    [InlineData("GET", "/api/recepcion/{idRecepcionDocumento:int}/respuesta-hacienda")]
+    [InlineData("POST", "/api/recepcion/{idRecepcionDocumento:int}/notificar")]
     public void GrupoRecepcion_RequiereAutenticacion(string metodo, string ruta)
     {
         var builder = WebApplication.CreateBuilder();
         builder.Services.AddSingleton(Mock.Of<IRecepcionRepository>());
         builder.Services.AddSingleton(Mock.Of<IBitacoraService>());
-        builder.Services.AddSingleton(Mock.Of<IMensajeriaService>());
         builder.Services.AddSingleton(Mock.Of<IRecepcionEnvioService>());
         builder.Services.AddSingleton(Mock.Of<IRecepcionReporteService>());
+        builder.Services.AddSingleton(Mock.Of<IRecepcionNotificacionService>());
+        builder.Services.AddSingleton(Mock.Of<IRespuestaHaciendaService>());
         var app = builder.Build();
         new RecepcionEndpoints().RegistrarEndpoints(app);
 

@@ -32,7 +32,9 @@ namespace SilexCore.Infrastructure.Persistence
                 });
 
                 if (rowsNota <= 0 || !int.TryParse(idNotaStr, out var idNota))
-                    throw new InvalidOperationException($"No se pudo registrar la nota: {idNotaStr}");
+                    // Cuando el SP no inserta, `msj` trae el motivo en lenguaje claro (factura inexistente,
+                    // no aceptada por Hacienda, ya tiene nota...): se muestra tal cual.
+                    throw new InvalidOperationException(string.IsNullOrWhiteSpace(idNotaStr) ? "No se pudo registrar la nota." : idNotaStr);
 
                 var (rowsConsecutivo, msjConsecutivo) = await tx.ExecuteSpWithOutputAsync("sw_administracion.ActualizarConsecutivoPorRegistro", new
                 {
@@ -69,6 +71,31 @@ namespace SilexCore.Infrastructure.Persistence
                 PathDocumentoRespuesta = pathRespuesta,
                 EstadoEnvio = estadoEnvio,
                 EstadoHacienda = estadoHacienda
+            }, connectionName: ConnectionNames.Default);
+
+        public Task<HistoricoNotaDto?> ObtenerHistoricoNotaPorIdAsync(int idNota)
+            => sqlExecutor.QueryFirstOrDefaultAsync<HistoricoNotaDto?>("ObtenerHistoricoNotaPorId", new { pIdNota = idNota }, connectionName: ConnectionNames.Default);
+
+        public Task<(int RowsAffected, string Mensaje)> ActualizarEstadoHaciendaHistoricoNotaAsync(int idNota, int estadoHacienda, string pathRespuesta)
+            => sqlExecutor.ExecuteSpWithOutputAsync("SP_ActualizarEstadoHaciendaHistoricoNota", new
+            {
+                pIdNota = idNota,
+                pEstadoHacienda = estadoHacienda,
+                pPathRespuesta = pathRespuesta
+            }, connectionName: ConnectionNames.Default);
+
+        public Task<(int RowsAffected, string Mensaje)> ActualizarPdfHistoricoNotaAsync(int idNota, string pathPdf)
+            => sqlExecutor.ExecuteSpWithOutputAsync("SP_ActualizarPdfHistoricoNota", new
+            {
+                pIdNota = idNota,
+                PathDocumentoPdf = pathPdf
+            }, connectionName: ConnectionNames.Default);
+
+        public Task<(int RowsAffected, string Mensaje)> MarcarNotificacionNotaAsync(int idNota, string destinatario)
+            => sqlExecutor.ExecuteSpWithOutputAsync("SP_MarcarNotificacionNota", new
+            {
+                pIdNota = idNota,
+                Destinatario = destinatario
             }, connectionName: ConnectionNames.Default);
     }
 }

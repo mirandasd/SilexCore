@@ -5,8 +5,7 @@ namespace SilexCore.Api.Endpoints.v1;
 
 // Catálogos de solo lectura usados por varias pantallas (selector de negocio,
 // armado del detalle de factura, etc.). Cualquier usuario autenticado puede
-// consultarlos -- no requieren rol de administrador, a diferencia de
-// /api/usuario/negocios (que existe para el flujo de alta de usuarios).
+// consultarlos -- no requieren rol de administrador.
 public class CatalogoEndpoints : IEndpointModule
 {
     public void RegistrarEndpoints(IEndpointRouteBuilder app)

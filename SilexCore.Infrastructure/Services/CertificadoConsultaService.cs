@@ -1,7 +1,9 @@
 using Karin.InvoicingService.Client.Interface;
 using Refit;
 using SilexCore.Domain.Dtos;
+using SilexCore.Domain.Exceptions;
 using SilexCore.Domain.Interfaces.Infraestructura.Services;
+using SilexCore.Infrastructure.Helpers;
 
 namespace SilexCore.Infrastructure.Services;
 
@@ -13,8 +15,10 @@ public class CertificadoConsultaService(IInvoicingServiceClient invoicingClient)
 
         if (!response.IsSuccessStatusCode || response.Content is null)
         {
-            var detalle = response.Error?.Message ?? response.ReasonPhrase ?? "Error desconocido";
-            throw new InvalidOperationException($"InvoicingService no pudo obtener el estado de los certificados: {detalle}");
+            var detalle = RefitErrorHelper.ExtraerDetalle(response.Error, response.ReasonPhrase);
+            throw new ErrorExternoException(
+                "No se pudo consultar el estado de los certificados. Intente de nuevo más tarde.",
+                $"InvoicingService no pudo obtener el estado de los certificados: {detalle}");
         }
 
         return response.Content.Select(c => new EstadoCertificadoResponse
@@ -37,8 +41,10 @@ public class CertificadoConsultaService(IInvoicingServiceClient invoicingClient)
 
         if (!response.IsSuccessStatusCode || response.Content is null)
         {
-            var detalle = response.Error?.Message ?? response.ReasonPhrase ?? "Error desconocido";
-            throw new InvalidOperationException($"InvoicingService no pudo guardar el certificado: {detalle}");
+            var detalle = RefitErrorHelper.ExtraerDetalle(response.Error, response.ReasonPhrase);
+            throw new ErrorExternoException(
+                "No se pudo guardar el certificado. Verifique el archivo y la contraseña e intente de nuevo.",
+                $"InvoicingService no pudo guardar el certificado: {detalle}");
         }
 
         var c = response.Content;

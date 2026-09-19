@@ -2,6 +2,7 @@ using Karin.InvoicingService.Client.Dtos;
 using Karin.InvoicingService.Client.Interface;
 using Moq;
 using Refit;
+using SilexCore.Domain.Exceptions;
 using SilexCore.Infrastructure.Services;
 using SilexCore.Tests.TestHelpers;
 
@@ -24,7 +25,7 @@ public class CertificadoConsultaServiceTests
             .Setup(c => c.ObtenerEstadoCertificadosAsync())
             .ReturnsAsync(RefitResponseFactory.Fallo<List<EstadoCertificadoResponse>>());
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => _service.ObtenerEstadoCertificadosAsync());
+        await Assert.ThrowsAsync<ErrorExternoException>(() => _service.ObtenerEstadoCertificadosAsync());
     }
 
     [Fact]
@@ -69,7 +70,7 @@ public class CertificadoConsultaServiceTests
             .ReturnsAsync(RefitResponseFactory.Fallo<GuardarCertificadoResponse>());
 
         using var stream = new MemoryStream();
-        await Assert.ThrowsAsync<InvalidOperationException>(() => _service.SubirCertificadoAsync(1, stream, "cert.p12", "clave"));
+        await Assert.ThrowsAsync<ErrorExternoException>(() => _service.SubirCertificadoAsync(1, stream, "cert.p12", "clave"));
     }
 
     [Fact]

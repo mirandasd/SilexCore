@@ -42,7 +42,10 @@ public class FacturaReporteService(
             var impuestoLinea = baseImponible * d.ValorTarifa / 100m;
 
             var porcentajeExonerado = d.IdExoneracion > 0 ? (d.PorcentajeExoneracion ?? 0) : 0;
-            var exonerado = impuestoLinea * porcentajeExonerado / 100m;
+            // El porcentaje son PUNTOS DE TARIFA (13 sobre una línea al 13% = todo el impuesto), aplicados
+            // sobre la base -- igual que MontoExoneracion en el XML que se manda a Hacienda
+            // (SP_ObtenerDetalleServicioXml). Nunca más que el propio impuesto de la línea.
+            var exonerado = Math.Min(baseImponible * porcentajeExonerado / 100m, impuestoLinea);
 
             subtotalGeneral += lineaSubtotal;
             descuentoGeneral += lineaDescuento;

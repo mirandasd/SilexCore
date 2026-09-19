@@ -15,6 +15,7 @@ public record DocumentosPorNegocioResponse
     public string? DocumentoRespuesta { get; init; }
     public string? Clave { get; init; }
     public decimal? Monto { get; init; }
+    public DateTime? FechaNotificacionCliente { get; init; }
 }
 
 

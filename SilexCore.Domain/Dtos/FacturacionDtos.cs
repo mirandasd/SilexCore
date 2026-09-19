@@ -48,7 +48,26 @@ public record RegistrarFacturaResult
 }
 
 // Resultado de enviar una factura ya registrada a Hacienda (vía InvoicingService).
+// Las banderas describen qué pasos realmente corrieron -- si Hacienda ya había
+// aceptado el documento antes (reintento) y solo faltaba el PDF o el correo, la
+// respuesta sigue siendo 200 con estas banderas indicando qué faltó, en vez de
+// un error genérico: el documento ya quedó legalmente registrado.
 public record EnviarFacturaResult
+{
+    public string? Clave { get; init; }
+    public string? Consecutivo { get; init; }
+    public string? Estado { get; init; }
+    public string? Mensaje { get; init; }
+
+    // true si ya estaba Aceptada y no se volvió a llamar a InvoicingService (reintento).
+    public bool HaciendaOmitida { get; init; }
+    public bool PdfGenerado { get; init; }
+    public bool NotificacionEnviada { get; init; }
+    public string? DetalleFallo { get; init; }
+}
+
+// Resultado de solo CONSULTAR el estado en Hacienda (GET), sin reenviar nada.
+public record ValidarFacturaResult
 {
     public string? Clave { get; init; }
     public string? Consecutivo { get; init; }
@@ -124,9 +143,41 @@ public record FacturaPorConsecutivoResponse
 
 public record HistoricoFacturaDto
 {
+    public int IdFactura { get; init; }
+    public int IdEntidad { get; init; }
+    public int IdCliente { get; init; }
     public string? Consecutivo { get; init; }
     public string? Clave { get; init; }
     public string? Fecha { get; init; }
+    public string? DocumentoXml { get; init; }
+    public string? DocumentoPdf { get; init; }
+    public string? DocumentoRespuesta { get; init; }
+    public int EstadoEnvio { get; init; }
+    public int EstadoHacienda { get; init; }
+    public DateTime? FechaNotificacionCliente { get; init; }
+    public string? CorreoNotificacion { get; init; }
+}
+
+// Resultado de asegurar que el PDF de una factura ya aceptada esté archivado en
+// disco -- idempotente: Generado=false si ya existía (no se regenera).
+public record AsegurarPdfResult
+{
+    public bool Generado { get; init; }
+    public string? RutaPdf { get; init; }
+}
+
+// Body opcional de POST /api/factura/{id}/notificar -- Correo permite reenviar a
+// una dirección distinta si la del cliente está llena o mal.
+public record NotificarFacturaRequest(string? Correo);
+
+// Resultado de notificar (o reenviar la notificación) al cliente. Enviada=false
+// con YaNotificada=true significa que no se hizo nada porque ya se había
+// notificado antes y no se pidió forzar -- no es un error.
+public record NotificarFacturaResult
+{
+    public bool Enviada { get; init; }
+    public bool YaNotificada { get; init; }
+    public string? Destinatario { get; init; }
 }
 
 public record DetalleFacturaBase

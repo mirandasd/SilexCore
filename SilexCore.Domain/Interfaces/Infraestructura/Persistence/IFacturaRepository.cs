@@ -23,4 +23,12 @@ public interface IFacturaRepository
     Task<IEnumerable<DetalleFacturaResponse>> ObtenerDetalleFacturaPorIdAsync(int idFactura);
     Task<IEnumerable<DocumentosPorNegocioResponse>> ObtenerFacturasPorNegocioAsync(int idEntidad);
     Task<HistoricoFacturaDto?> ObtenerHistoricoFacturaPorIdAsync(int idFactura);
+
+    // Updates puntuales sobre la fila de histórico activa -- separados de
+    // GuardarHistoricoFacturaAsync/SP_AgregarHistoricoFactura a propósito: el PDF
+    // y la notificación ocurren en pasos posteriores al envío a Hacienda, y no
+    // deben re-disparar la lógica de Clave/código de seguridad de ese SP.
+    Task<(int RowsAffected, string Mensaje)> ActualizarPdfHistoricoFacturaAsync(int idFactura, string pathPdf);
+    Task<(int RowsAffected, string Mensaje)> ActualizarEstadoHaciendaHistoricoFacturaAsync(int idFactura, int estadoHacienda, string pathRespuesta);
+    Task<(int RowsAffected, string Mensaje)> MarcarNotificacionFacturaAsync(int idFactura, string destinatario);
 }

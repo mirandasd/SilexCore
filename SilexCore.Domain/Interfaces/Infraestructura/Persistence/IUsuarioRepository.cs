@@ -12,4 +12,10 @@ public interface IUsuarioRepository
     Task<IEnumerable<NegocioResponse>> ListarNegociosAsync();
     Task<EntidadReporteResponse?> ObtenerEntidadReporteAsync(int idEntidad);
     Task<ConfiguracionDocumentoResponse?> ObtenerConfiguracionDocumentoAsync();
+
+    // Vive en sw_procesos (SP_ObtenerPathParaAlmacenarArchivosPorNegocio), no en
+    // sw_administracion como el resto de este repositorio -- InvoicingService ya
+    // lo usa así (misma ruta base que XML/Respuesta) para archivar el PDF en la
+    // misma convención de carpetas.
+    Task<string?> ObtenerRutaBaseArchivosAsync(int idEntidad);
 }

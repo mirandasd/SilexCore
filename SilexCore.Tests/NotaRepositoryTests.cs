@@ -69,6 +69,22 @@ public class NotaRepositoryTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => _repo.RegistrarNotaCreditoAsync(RequestBase()));
     }
 
+    [Theory]
+    [InlineData("Solo se puede hacer una nota de crédito a una factura aceptada por Hacienda.")]
+    [InlineData("Esta factura ya tiene una nota de crédito registrada.")]
+    public async Task RegistrarNotaCreditoAsync_ElSpRechazaLaFactura_MuestraSuMensajeTalCualYNoAvanzaElConsecutivo(string motivo)
+    {
+        _sqlExecutor.Setup(s => s.QueryFirstOrDefaultAsync<string?>("sw_administracion.ObtenerConsecutivoPorNegocioYTipo", It.IsAny<object>(), It.IsAny<string>(), It.IsAny<CommandType>()))
+            .ReturnsAsync("00100003010000000001");
+        _sqlExecutor.Setup(s => s.ExecuteSpWithOutputAsync("AgregarNotaCredito", It.IsAny<object>(), "msj", It.IsAny<string>()))
+            .ReturnsAsync((0, motivo));
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _repo.RegistrarNotaCreditoAsync(RequestBase()));
+
+        Assert.Equal(motivo, ex.Message);
+        _sqlExecutor.Verify(s => s.ExecuteSpWithOutputAsync("sw_administracion.ActualizarConsecutivoPorRegistro", It.IsAny<object>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+
     [Fact]
     public async Task RegistrarNotaCreditoAsync_FallaActualizarConsecutivoAlFinal_Lanza()
     {

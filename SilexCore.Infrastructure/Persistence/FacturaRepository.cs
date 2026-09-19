@@ -3,6 +3,7 @@ using Karin.Persistence.Dapper.Interfaces;
 using SilexCore.Domain.Constants;
 using SilexCore.Domain.Dtos;
 using SilexCore.Domain.Interfaces.Infraestructura.Persistence;
+using SilexCore.Infrastructure.Helpers;
 
 namespace SilexCore.Infrastructure.Persistence;
 
@@ -24,7 +25,7 @@ public class FacturaRepository(ISqlExecutor sqlExecutor): IFacturaRepository
         => sqlExecutor.QueryAsync<DetalleFacturaResponse>("ObtenerDetallePorIdFactura", new { IdFactura = idFactura }, connectionName: ConnectionNames.Default);
 
     public Task<HistoricoFacturaDto?> ObtenerHistoricoFacturaPorIdAsync(int idFactura)
-        => sqlExecutor.QueryFirstOrDefaultAsync<HistoricoFacturaDto?>("ObtenerHistoricoFacturaPorId", new { IdFactura = idFactura }, connectionName: ConnectionNames.Default);
+        => sqlExecutor.QueryFirstOrDefaultAsync<HistoricoFacturaDto?>("ObtenerHistoricoFacturaPorId", new { pIdFactura = idFactura }, connectionName: ConnectionNames.Default);
 
     public Task<(int RowsAffected, string Mensaje)> AgregarFacturaAsync(AgregarFacturaRequest factura)
         => sqlExecutor.ExecuteSpWithOutputAsync("AgregarFactura", factura, connectionName: ConnectionNames.Default);
@@ -38,9 +39,34 @@ public class FacturaRepository(ISqlExecutor sqlExecutor): IFacturaRepository
     public Task<RegistrarFacturaResult> RegistrarFacturaCompletaAsync(RegistrarFacturaRequest request)
         => sqlExecutor.ExecuteInTransactionAsync(async tx =>
         {
+            // Sin esto, un request sin `cliente` (ej. un bug en el frontend, o alguien
+            // probando el endpoint a mano) tumbaba con NullReferenceException crudo en
+            // la línea de abajo -- el mensaje ".NET interno" se filtraba tal cual al
+            // cliente en vez de un error de validación entendible.
+            if (request.Cliente is null)
+                throw new InvalidOperationException("La factura debe incluir los datos del cliente.");
+
+            // El correo es opcional (hay clientes sin correo), pero si viene tiene que
+            // ser válido: es a donde se manda la notificación y va tal cual al XML de
+            // Hacienda. El frontend ya lo valida; esto cubre llamadas directas al API.
+            var correo = request.Cliente.Correo?.Trim() ?? string.Empty;
+            if (correo.Length > 0 && !CorreoHelper.EsValido(correo))
+                throw new InvalidOperationException("El correo del cliente no tiene un formato válido.");
+
             // 1. Cliente: si no viene con id ya existente, se crea/completa (típico de
             //    un cliente recién encontrado en Hacienda, sin registro local todavía).
             var idCliente = request.Cliente.IdCliente;
+            if (idCliente > 0 && correo.Length > 0)
+            {
+                // Cliente existente con un correo escrito en la factura (corregido o
+                // agregado): se guarda en el cliente para que la notificación y las
+                // facturas siguientes usen ese. Sin correo escrito, se conserva el guardado.
+                await tx.ExecuteSpWithOutputAsync("sw_cliente.ActualizarCorreoCliente", new
+                {
+                    pIdCliente = idCliente,
+                    pCorreo = correo
+                });
+            }
             if (idCliente <= 0)
             {
                 var (rowsCliente, idClienteStr) = await tx.ExecuteSpWithOutputAsync("sw_cliente.AgregarClienteMinimoExtendido", new
@@ -49,7 +75,7 @@ public class FacturaRepository(ISqlExecutor sqlExecutor): IFacturaRepository
                     request.Cliente.IdTipoIdentificacion,
                     Identificacion = request.Cliente.Identificacion ?? string.Empty,
                     Nombre = request.Cliente.Nombre ?? string.Empty,
-                    Correo = request.Cliente.Correo ?? string.Empty,
+                    Correo = correo,
                     RegimenDescripcion = request.Cliente.RegimenDescripcion ?? string.Empty,
                     request.Cliente.RegimenCodigo,
                     ActividadDescripcion = request.Cliente.ActividadDescripcion ?? string.Empty,
@@ -251,6 +277,28 @@ public class FacturaRepository(ISqlExecutor sqlExecutor): IFacturaRepository
             PathDocumentoRespuesta = pathRespuesta,
             EstadoEnvio = estadoEnvio,
             EstadoHacienda = estadoHacienda
+        }, connectionName: ConnectionNames.Default);
+
+    public Task<(int RowsAffected, string Mensaje)> ActualizarEstadoHaciendaHistoricoFacturaAsync(int idFactura, int estadoHacienda, string pathRespuesta)
+        => sqlExecutor.ExecuteSpWithOutputAsync("SP_ActualizarEstadoHaciendaHistoricoFactura", new
+        {
+            pIdFactura = idFactura,
+            pEstadoHacienda = estadoHacienda,
+            pPathRespuesta = pathRespuesta
+        }, connectionName: ConnectionNames.Default);
+
+    public Task<(int RowsAffected, string Mensaje)> ActualizarPdfHistoricoFacturaAsync(int idFactura, string pathPdf)
+        => sqlExecutor.ExecuteSpWithOutputAsync("SP_ActualizarPdfHistoricoFactura", new
+        {
+            pIdFactura = idFactura,
+            PathDocumentoPdf = pathPdf
+        }, connectionName: ConnectionNames.Default);
+
+    public Task<(int RowsAffected, string Mensaje)> MarcarNotificacionFacturaAsync(int idFactura, string destinatario)
+        => sqlExecutor.ExecuteSpWithOutputAsync("SP_MarcarNotificacionFactura", new
+        {
+            pIdFactura = idFactura,
+            Destinatario = destinatario
         }, connectionName: ConnectionNames.Default);
 
     //public async Task<int> RegistrarPedidoAsync(PedidoDto dto)

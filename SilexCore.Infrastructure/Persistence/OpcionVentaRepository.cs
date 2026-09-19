@@ -19,12 +19,16 @@ public class OpcionVentaRepository(ISqlExecutor sqlExecutor) : IOpcionVentaRepos
     public Task<AgregarOpcionVentaResponse> AgregarAsync(NewOpcionVentaRequest opcion)
         => sqlExecutor.ExecuteInTransactionAsync(async tx =>
         {
+            // El código ya no lo manda el cliente -- AgregarOpcionDeVenta lo calcula
+            // y lo devuelve (MAX(codigo)+1 con FOR UPDATE, mismo criterio que el
+            // consecutivo de facturas) para que nadie tenga que adivinar/escribir
+            // uno que podría ya existir.
             var creado = await tx.QueryFirstOrDefaultAsync<AgregarOpcionVentaResponse>("AgregarOpcionDeVenta", new
             {
-                opcion.Codigo,
                 tipo = "04", // único valor que existe hoy en tbl_opcion_venta.tipo
                 opcion.Opcion,
                 opcion.UnidadMedida,
+                opcion.IdUnidadMedida,
                 opcion.Categoria
             });
 
@@ -54,6 +58,7 @@ public class OpcionVentaRepository(ISqlExecutor sqlExecutor) : IOpcionVentaRepos
                 tipo = "04",
                 opcion.Opcion,
                 opcion.UnidadMedida,
+                opcion.IdUnidadMedida,
                 opcion.Categoria
             });
 

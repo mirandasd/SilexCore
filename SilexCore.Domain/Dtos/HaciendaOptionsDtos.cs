@@ -31,6 +31,9 @@ public record OpcionDeFacturacionResponse
 {
     public int Id { get; set; }
     public string? Descripcion { get; set; }
+    // Opcional -- solo lo llenan los catálogos cuya tabla real de Hacienda tiene
+    // un código corto propio (ej. unidadmedida.codigo = "m³").
+    public string? Codigo { get; set; }
 }
 
 public record OpcionDeFacturacionConValorResponse : OpcionDeFacturacionResponse

@@ -8,4 +8,8 @@ namespace SilexCore.Domain.Interfaces.Infraestructura.Services;
 public interface IRecepcionEnvioService
 {
     Task<EnviarFacturaResult> EnviarRecepcionAsync(int idRecepcionDocumento);
+
+    // Solo consulta el estado actual en Hacienda (GET, sin reenviar nada ni
+    // tocar facturacionrecepcionhst) -- mismo criterio que IFacturaEnvioService.
+    Task<ValidarFacturaResult> ValidarEstadoRecepcionAsync(int idRecepcionDocumento);
 }

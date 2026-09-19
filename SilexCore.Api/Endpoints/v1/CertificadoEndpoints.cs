@@ -1,4 +1,5 @@
 using SilexCore.Api.Interfaces;
+using SilexCore.Domain.Exceptions;
 using SilexCore.Domain.Interfaces.Infraestructura.Services;
 
 namespace SilexCore.Api.Endpoints.v1;
@@ -39,9 +40,9 @@ public class CertificadoEndpoints : IEndpointModule
                 var resultado = await service.SubirCertificadoAsync(idEntidad, stream, archivo.FileName, contrasenha);
                 return Results.Ok(resultado);
             }
-            catch (InvalidOperationException ex)
+            catch (Exception ex) when (ex is InvalidOperationException or ErrorExternoException)
             {
-                return Results.BadRequest(new { mensaje = ex.Message });
+                return Results.BadRequest(new { mensaje = ex.MensajeParaUsuario() });
             }
         })
         .WithName("SubirCertificado")

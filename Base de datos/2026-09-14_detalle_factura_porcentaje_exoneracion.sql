@@ -11,6 +11,13 @@
 -- Se agrega el LEFT JOIN a tbl_exoneracion para traer el porcentaje real, así
 -- FacturaReporteService puede prorratear correctamente (fix de código aparte).
 --
+-- CORRECCION (2026-09-18): el razonamiento de arriba ("13% de exoneracion = queda el 87% del
+-- impuesto") era erroneo. El porcentaje de tbl_exoneracion son PUNTOS DE TARIFA de IVA
+-- (0, 1, 2, 4, 8, 13): 13 sobre una linea al 13% exonera TODO el impuesto. El monto exonerado es
+-- base x porcentaje / 100, igual que MontoExoneracion en SP_ObtenerDetalleServicioXml (lo que
+-- se manda a Hacienda). Este script (traer el porcentaje real) sigue siendo correcto; lo que
+-- se corrigio fue la formula en FacturaReporteService/NotaReporteService (antes impuesto x %).
+--
 -- Aplicar con: mysql -h127.0.0.1 -uroot --default-character-set=utf8mb4 sw_procesos < este_archivo.sql
 
 DELIMITER $$
