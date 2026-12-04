@@ -46,16 +46,16 @@ public record RecepcionDetalleResponse
 }
 
 // Mismo propósito que HistoricoFacturaDto (ver FacturacionDtos.cs). A diferencia
-// de Factura/Nota, el destinatario de la notificación no es "el cliente" (acá
-// id_cliente es el emisor externo del documento que se está recibiendo) -- se
-// mantiene NombreEmisor solo como dato informativo para el correo interno de
-// cuentas por pagar.
+// de Factura/Nota, "el cliente" acá es el emisor externo (proveedor) del
+// documento que se está recibiendo -- la notificación le llega a SU correo
+// real (CorreoEmisor), mismo patrón que Factura/Nota con su cliente.
 public record HistoricoRecepcionDto
 {
     public int IdRecepcionDocumento { get; init; }
     public int IdEntidad { get; init; }
     public int IdCliente { get; init; }
     public string? NombreEmisor { get; init; }
+    public string? CorreoEmisor { get; init; }
     public string? ClaveDocumento { get; init; }
     public string? Consecutivo { get; init; }
     public string? Fecha { get; init; }

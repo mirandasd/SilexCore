@@ -6,6 +6,10 @@ public interface IRecepcionRepository
 {
     Task<(int RowsAffected, string Mensaje)> AgregarRecepcionAsync(RecepcionRequest recepcion);
     Task<IEnumerable<DocumentosPorNegocioResponse>> ObtenerRecepcionesPorNegocioAsync(int idEntidad);
+
+    // Consulta histórica sin el límite de 100 filas de ObtenerRecepcionesPorNegocioAsync --
+    // para encontrar documentos viejos que ya salieron de la ventana reciente.
+    Task<IEnumerable<DocumentosPorNegocioResponse>> ObtenerRecepcionesPorNegocioYMesAsync(int idEntidad, int anio, int mes);
     Task<RecepcionDetalleResponse?> ObtenerPorIdAsync(int idRecepcionDocumento);
     // ValidarClaveRecepcionDeDocumento es un SELECT plano (sin OUT msj): devuelve
     // el Id de la recepción si la clave ya fue recibida, o null si no existe.

@@ -23,7 +23,10 @@ public class NotaReporteService(
         var nota = await notaRepo.ObtenerNotaPorIdAsync(idNota);
         if (nota is null) return null;
 
-        var detalle = await facturaRepo.ObtenerDetalleFacturaPorIdAsync(nota.IdFactura);
+        // No usa ObtenerDetalleFacturaPorIdAsync (filtra estado=1): una nota que anula
+        // la factura referenciada pone ese estado en 0, y esta consulta debe seguir
+        // mostrando lo que realmente se facturó/acreditó, igual que ya hace el XML.
+        var detalle = await facturaRepo.ObtenerDetalleFacturaParaNotaPorIdAsync(nota.IdFactura);
         var cliente = await clienteRepo.ObtenerClientePorIdAsync(nota.IdCliente);
         var entidad = await usuarioRepo.ObtenerEntidadReporteAsync(nota.IdEntidad);
         var configuracion = await usuarioRepo.ObtenerConfiguracionDocumentoAsync();
@@ -106,6 +109,7 @@ public class NotaReporteService(
                 clave = nota.Clave,
                 fecha = nota.Fecha,
                 condicion_venta = nota.CondicionVenta,
+                plazo_credito = PlazoCreditoVisible(nota.PlazoCredito),
                 medio_pago = nota.MedioPago,
                 moneda = nota.Moneda,
                 moneda_valor = Formato(nota.MonedaValor),
@@ -141,4 +145,9 @@ public class NotaReporteService(
     private static string Formato(decimal valor) => valor.ToString("N2", CultureInfo.InvariantCulture);
 
     private static string MonedaTexto(string? moneda) => (moneda ?? "Colones").ToUpperInvariant();
+
+    // Contado guarda plazo_credito en "0" (string no vacío, truthy para Scriban), por eso
+    // no basta con chequear null/"" en la plantilla -- solo se muestra si hay días reales.
+    private static string? PlazoCreditoVisible(string? plazoCredito) =>
+        int.TryParse(plazoCredito, out var dias) && dias > 0 ? plazoCredito : null;
 }

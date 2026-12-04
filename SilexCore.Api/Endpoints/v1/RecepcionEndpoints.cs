@@ -5,6 +5,7 @@ using SilexCore.Domain.Dtos;
 using SilexCore.Domain.Exceptions;
 using SilexCore.Domain.Interfaces.Infraestructura.Persistence;
 using SilexCore.Domain.Interfaces.Infraestructura.Services;
+using SilexCore.Infrastructure.Helpers;
 
 namespace SilexCore.Api.Endpoints.v1;
 
@@ -18,10 +19,13 @@ public class RecepcionEndpoints : IEndpointModule
 
         // --- CONSULTAS (GET) ---
 
-        // Obtener documentos de recepción por negocio
-        grupo.MapGet("/negocio/{idEntidad:int}", async (int idEntidad, IRecepcionRepository recepcionRepo) =>
+        // Obtener documentos de recepción por negocio -- sin anio/mes, los últimos 100
+        // (vista normal). Con ambos, consulta histórica completa de ese mes.
+        grupo.MapGet("/negocio/{idEntidad:int}", async (int idEntidad, int? anio, int? mes, IRecepcionRepository recepcionRepo) =>
         {
-            var recepciones = await recepcionRepo.ObtenerRecepcionesPorNegocioAsync(idEntidad);
+            var recepciones = anio.HasValue && mes.HasValue
+                ? await recepcionRepo.ObtenerRecepcionesPorNegocioYMesAsync(idEntidad, anio.Value, mes.Value)
+                : await recepcionRepo.ObtenerRecepcionesPorNegocioAsync(idEntidad);
             return Results.Ok(recepciones);
         })
         .WithName("ObtenerRecepcionesPorNegocio");
@@ -51,7 +55,7 @@ public class RecepcionEndpoints : IEndpointModule
         // notificación a cuentas por pagar ya NO se envía acá -- va DESPUÉS de
         // que Hacienda confirma la recepción (ver /enviar), con el PDF/XML/
         // Respuesta reales adjuntos, en vez de un aviso de texto plano prematuro.
-        grupo.MapPost("/", async (RecepcionRequest recepcion, IRecepcionRepository recepcionRepo, IBitacoraService bitacora) =>
+        grupo.MapPost("/", async (RecepcionRequest recepcion, IRecepcionRepository recepcionRepo, IRecepcionEnvioService recepcionEnvio, IBitacoraService bitacora) =>
         {
             var (rows, mensaje) = await recepcionRepo.AgregarRecepcionAsync(recepcion);
             var payload = JsonSerializer.Serialize(recepcion);
@@ -63,6 +67,24 @@ public class RecepcionEndpoints : IEndpointModule
             }
 
             await bitacora.RegistrarNegocioBitacoraAsync($"Recepción registrada de {recepcion.NombreEmisor} por {recepcion.Total:C}", payload);
+
+            // Envío automático a Hacienda al registrar (igual que el sistema viejo) --
+            // si falla, la recepción queda registrada igual (Pendiente, reintentable
+            // con "Enviar" desde la interfaz); no se le avisa al usuario en este
+            // momento, solo queda en la bitácora de errores. AgregarRecepcionDocumento
+            // devuelve el id nuevo como texto en `mensaje` (mismo patrón que AgregarFactura).
+            if (int.TryParse(mensaje, out var idRecepcionNueva))
+            {
+                try
+                {
+                    await recepcionEnvio.EnviarRecepcionAsync(idRecepcionNueva);
+                }
+                catch (Exception ex)
+                {
+                    await bitacora.RegistrarErrorBitacoraAsync(
+                        $"No se pudo enviar automáticamente la recepción {idRecepcionNueva} a Hacienda al registrarla: {ex.Message}", payload);
+                }
+            }
 
             return Results.Created("/api/recepcion", new { mensaje });
         })
@@ -141,5 +163,28 @@ public class RecepcionEndpoints : IEndpointModule
         })
         .ValidarSiHayCuerpo<NotificarFacturaRequest>()
         .WithName("NotificarRecepcion");
+
+        // Paquete descargable (.zip) con PDF + XML + Respuesta de Hacienda ya
+        // archivados -- mismo criterio que /api/factura/{id}/paquete.
+        grupo.MapGet("/{idRecepcionDocumento:int}/paquete", async (int idRecepcionDocumento, IRecepcionRepository recepcionRepo, IArchivoDocumentoService archivos) =>
+        {
+            var historico = await recepcionRepo.ObtenerHistoricoRecepcionPorIdAsync(idRecepcionDocumento);
+            if (historico is null) return Results.NotFound();
+
+            if (string.IsNullOrWhiteSpace(historico.DocumentoPdf) || !archivos.Existe(historico.DocumentoPdf) ||
+                string.IsNullOrWhiteSpace(historico.DocumentoXml) || !archivos.Existe(historico.DocumentoXml) ||
+                string.IsNullOrWhiteSpace(historico.DocumentoRespuesta) || !archivos.Existe(historico.DocumentoRespuesta))
+            {
+                return Results.Problem("Los archivos de esta recepción todavía no están disponibles (PDF/XML/Respuesta).", statusCode: 409);
+            }
+
+            var pdf = await archivos.LeerAsync(historico.DocumentoPdf);
+            var xml = await archivos.LeerAsync(historico.DocumentoXml);
+            var respuesta = await archivos.LeerAsync(historico.DocumentoRespuesta);
+
+            var nombreBase = $"Recepcion_{historico.Consecutivo ?? idRecepcionDocumento.ToString()}";
+            var zip = PaqueteDocumentoHelper.Comprimir(nombreBase, pdf, xml, respuesta);
+            return Results.File(zip, "application/zip", $"{nombreBase}.zip");
+        });
     }
 }

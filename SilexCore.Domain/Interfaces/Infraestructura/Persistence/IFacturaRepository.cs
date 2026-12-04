@@ -21,7 +21,21 @@ public interface IFacturaRepository
     Task<IEnumerable<FacturaReferenciaResponse>> BuscarFacturaParaNotaAsync(int idEntidad, string consecutivo);
     Task<FacturaResponse?> ObtenerFacturaPorIdAsync(int idFactura);
     Task<IEnumerable<DetalleFacturaResponse>> ObtenerDetalleFacturaPorIdAsync(int idFactura);
+
+    // Para el reporte/listado de NOTAS, no de la factura en vivo: una nota que
+    // "Anula documento de referencia" pone en 0 el estado de las líneas de la
+    // factura original (para el balance de apilado), así que la consulta de
+    // arriba (filtra estado=1) deja a la nota sin su propio detalle que
+    // mostrar -- el mismo problema que el XML ya no tiene porque
+    // SP_ObtenerDetalleServicioXml nunca filtró por estado. Esta consulta
+    // espeja esa misma lógica para que el PDF/monto de la nota coincida con
+    // lo que realmente se le envió a Hacienda.
+    Task<IEnumerable<DetalleFacturaResponse>> ObtenerDetalleFacturaParaNotaPorIdAsync(int idFactura);
     Task<IEnumerable<DocumentosPorNegocioResponse>> ObtenerFacturasPorNegocioAsync(int idEntidad);
+
+    // Consulta histórica sin el límite de 100 filas de ObtenerFacturasPorNegocioAsync --
+    // para encontrar documentos viejos que ya salieron de la ventana reciente.
+    Task<IEnumerable<DocumentosPorNegocioResponse>> ObtenerFacturasPorNegocioYMesAsync(int idEntidad, int anio, int mes);
     Task<HistoricoFacturaDto?> ObtenerHistoricoFacturaPorIdAsync(int idFactura);
 
     // Updates puntuales sobre la fila de histórico activa -- separados de

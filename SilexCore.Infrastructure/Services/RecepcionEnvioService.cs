@@ -130,6 +130,70 @@ public class RecepcionEnvioService(
             };
         }
 
+        var (pdfGenerado, notificacionEnviada, detalleFallo) = await CompletarAceptacionAsync(idRecepcionDocumento);
+
+        return new EnviarFacturaResult
+        {
+            Clave = clave,
+            Consecutivo = consecutivo,
+            Estado = estado,
+            Mensaje = mensaje,
+            HaciendaOmitida = haciendaOmitida,
+            PdfGenerado = pdfGenerado,
+            NotificacionEnviada = notificacionEnviada,
+            DetalleFallo = detalleFallo
+        };
+    }
+
+    public async Task<ValidarFacturaResult> ValidarEstadoRecepcionAsync(int idRecepcionDocumento)
+    {
+        var historico = await recepcionRepo.ObtenerHistoricoRecepcionPorIdAsync(idRecepcionDocumento)
+            ?? throw new InvalidOperationException($"No se encontró histórico para la recepción {idRecepcionDocumento}.");
+
+        var response = await invoicingClient.ValidarEstadoAsync(TipoComprobante.MensajeReceptor, idRecepcionDocumento);
+
+        if (!response.IsSuccessStatusCode || response.Content is null)
+        {
+            var detalle = RefitErrorHelper.ExtraerDetalle(response.Error, response.ReasonPhrase);
+            throw new ErrorExternoException(
+                "No se pudo consultar el estado de la recepción en Hacienda. Intente de nuevo más tarde.",
+                $"No se pudo consultar el estado en Hacienda: {detalle}");
+        }
+
+        var comprobante = response.Content;
+        var estadoConsultado = MapearEstadoHacienda(comprobante.Estado);
+
+        bool pdfGenerado = false;
+        bool notificacionEnviada = false;
+        string? detalleFallo = null;
+
+        // Mismo fix que FacturaEnvioService.ValidarEstadoFacturaAsync: antes
+        // "Validar" solo mostraba el resultado en pantalla sin guardar nada --
+        // una recepción que Hacienda resolvía DESPUÉS del envío inicial se
+        // quedaba "Pendiente" para siempre en la lista, y si quedaba Aceptada
+        // nunca salía el PDF ni el correo a cuentas por pagar.
+        if (historico.EstadoEnvio == 1 && (estadoConsultado != historico.EstadoHacienda || !string.IsNullOrEmpty(comprobante.RutaRespuesta)))
+        {
+            await recepcionRepo.ActualizarEstadoHaciendaHistoricoRecepcionAsync(idRecepcionDocumento, estadoConsultado, comprobante.RutaRespuesta ?? string.Empty);
+
+            if (estadoConsultado == 1)
+                (pdfGenerado, notificacionEnviada, detalleFallo) = await CompletarAceptacionAsync(idRecepcionDocumento);
+        }
+
+        return new ValidarFacturaResult
+        {
+            Clave = comprobante.Clave,
+            Consecutivo = comprobante.Consecutivo,
+            Estado = comprobante.Estado,
+            Mensaje = comprobante.Mensaje,
+            PdfGenerado = pdfGenerado,
+            NotificacionEnviada = notificacionEnviada,
+            DetalleFallo = detalleFallo
+        };
+    }
+
+    private async Task<(bool PdfGenerado, bool NotificacionEnviada, string? DetalleFallo)> CompletarAceptacionAsync(int idRecepcionDocumento)
+    {
         bool pdfGenerado = false;
         string? detalleFallo = null;
         try
@@ -158,39 +222,7 @@ public class RecepcionEnvioService(
             }
         }
 
-        return new EnviarFacturaResult
-        {
-            Clave = clave,
-            Consecutivo = consecutivo,
-            Estado = estado,
-            Mensaje = mensaje,
-            HaciendaOmitida = haciendaOmitida,
-            PdfGenerado = pdfGenerado,
-            NotificacionEnviada = notificacionEnviada,
-            DetalleFallo = detalleFallo
-        };
-    }
-
-    public async Task<ValidarFacturaResult> ValidarEstadoRecepcionAsync(int idRecepcionDocumento)
-    {
-        var response = await invoicingClient.ValidarEstadoAsync(TipoComprobante.MensajeReceptor, idRecepcionDocumento);
-
-        if (!response.IsSuccessStatusCode || response.Content is null)
-        {
-            var detalle = RefitErrorHelper.ExtraerDetalle(response.Error, response.ReasonPhrase);
-            throw new ErrorExternoException(
-                "No se pudo consultar el estado de la recepción en Hacienda. Intente de nuevo más tarde.",
-                $"No se pudo consultar el estado en Hacienda: {detalle}");
-        }
-
-        var comprobante = response.Content;
-        return new ValidarFacturaResult
-        {
-            Clave = comprobante.Clave,
-            Consecutivo = comprobante.Consecutivo,
-            Estado = comprobante.Estado,
-            Mensaje = comprobante.Mensaje
-        };
+        return (pdfGenerado, notificacionEnviada, detalleFallo);
     }
 
     // Misma convención que FacturaEnvioService: 1 = Aceptada, 3 = Rechazada, cualquier

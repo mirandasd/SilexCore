@@ -5,6 +5,7 @@ using SilexCore.Domain.Dtos;
 using SilexCore.Domain.Exceptions;
 using SilexCore.Domain.Interfaces.Infraestructura.Persistence;
 using SilexCore.Domain.Interfaces.Infraestructura.Services;
+using SilexCore.Infrastructure.Helpers;
 
 namespace SilexCore.Api.Endpoints.v1
 {
@@ -17,10 +18,14 @@ namespace SilexCore.Api.Endpoints.v1
 
             // --- CONSULTAS (GET) ---
 
-            // Obtener facturas por negocio
-            grupo.MapGet("/negocio/{idEntidad:int}", async (int idEntidad, IFacturaRepository facturaRepo) =>
+            // Obtener facturas por negocio -- sin anio/mes, los últimos 100 (vista normal).
+            // Con ambos, consulta histórica completa de ese mes (sin límite de 100) para
+            // encontrar documentos viejos que ya salieron de esa ventana reciente.
+            grupo.MapGet("/negocio/{idEntidad:int}", async (int idEntidad, int? anio, int? mes, IFacturaRepository facturaRepo) =>
             {
-                var facturas = await facturaRepo.ObtenerFacturasPorNegocioAsync(idEntidad);
+                var facturas = anio.HasValue && mes.HasValue
+                    ? await facturaRepo.ObtenerFacturasPorNegocioYMesAsync(idEntidad, anio.Value, mes.Value)
+                    : await facturaRepo.ObtenerFacturasPorNegocioAsync(idEntidad);
                 return Results.Ok(facturas);
             });
 
@@ -83,7 +88,7 @@ namespace SilexCore.Api.Endpoints.v1
             // Registra la factura completa: cliente (se crea si hace falta), consecutivo,
             // encabezado, detalle (con o sin exoneración por línea) y actualiza el
             // consecutivo al final. Todo en una sola transacción.
-            grupo.MapPost("/", async (RegistrarFacturaRequest factura, IFacturaRepository facturaRepo, IBitacoraService bitacora) =>
+            grupo.MapPost("/", async (RegistrarFacturaRequest factura, IFacturaRepository facturaRepo, IFacturaEnvioService facturaEnvio, IBitacoraService bitacora) =>
             {
                 var payload = JsonSerializer.Serialize(factura);
                 try
@@ -91,6 +96,21 @@ namespace SilexCore.Api.Endpoints.v1
                     var resultado = await facturaRepo.RegistrarFacturaCompletaAsync(factura);
                     await bitacora.RegistrarNegocioBitacoraAsync(
                         $"Factura registrada: consecutivo {resultado.Consecutivo}, cliente {resultado.IdCliente}", payload);
+
+                    // Envío automático a Hacienda al registrar (igual que el sistema
+                    // viejo) -- si falla, la factura queda registrada igual (Pendiente,
+                    // reintentable con "Enviar" desde la interfaz); no se le avisa al
+                    // usuario en este momento, solo queda en la bitácora de errores.
+                    try
+                    {
+                        await facturaEnvio.EnviarFacturaAsync(resultado.IdFactura);
+                    }
+                    catch (Exception ex)
+                    {
+                        await bitacora.RegistrarErrorBitacoraAsync(
+                            $"No se pudo enviar automáticamente la factura {resultado.IdFactura} a Hacienda al registrarla: {ex.Message}", payload);
+                    }
+
                     return Results.Created($"/api/factura/{resultado.IdFactura}", resultado);
                 }
                 catch (Exception ex) when (ex is InvalidOperationException or ErrorExternoException)
@@ -189,6 +209,30 @@ namespace SilexCore.Api.Endpoints.v1
 
                 var (contenido, contentType) = resultado.Value;
                 return Results.File(contenido, contentType, contentType == "application/pdf" ? $"factura-{idFactura}.pdf" : null);
+            });
+
+            // Paquete descargable (.zip) con PDF + XML + Respuesta de Hacienda ya
+            // archivados -- para no tener que entrar manualmente a la carpeta en
+            // disco a buscar los 3 archivos por separado.
+            grupo.MapGet("/{idFactura:int}/paquete", async (int idFactura, IFacturaRepository facturaRepo, IArchivoDocumentoService archivos) =>
+            {
+                var historico = await facturaRepo.ObtenerHistoricoFacturaPorIdAsync(idFactura);
+                if (historico is null) return Results.NotFound();
+
+                if (string.IsNullOrWhiteSpace(historico.DocumentoPdf) || !archivos.Existe(historico.DocumentoPdf) ||
+                    string.IsNullOrWhiteSpace(historico.DocumentoXml) || !archivos.Existe(historico.DocumentoXml) ||
+                    string.IsNullOrWhiteSpace(historico.DocumentoRespuesta) || !archivos.Existe(historico.DocumentoRespuesta))
+                {
+                    return Results.Problem("Los archivos de esta factura todavía no están disponibles (PDF/XML/Respuesta).", statusCode: 409);
+                }
+
+                var pdf = await archivos.LeerAsync(historico.DocumentoPdf);
+                var xml = await archivos.LeerAsync(historico.DocumentoXml);
+                var respuesta = await archivos.LeerAsync(historico.DocumentoRespuesta);
+
+                var nombreBase = $"Factura_{historico.Clave ?? historico.Consecutivo ?? idFactura.ToString()}";
+                var zip = PaqueteDocumentoHelper.Comprimir(nombreBase, pdf, xml, respuesta);
+                return Results.File(zip, "application/zip", $"{nombreBase}.zip");
             });
         }
     }

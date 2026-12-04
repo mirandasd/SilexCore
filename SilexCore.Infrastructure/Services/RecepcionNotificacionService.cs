@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Configuration;
 using SilexCore.Domain.Dtos;
 using SilexCore.Domain.Interfaces.Infraestructura.Persistence;
 using SilexCore.Domain.Interfaces.Infraestructura.Services;
@@ -9,8 +8,7 @@ public class RecepcionNotificacionService(
     IRecepcionRepository recepcionRepo,
     IUsuarioRepository usuarioRepo,
     IArchivoDocumentoService archivoService,
-    IMensajeriaService mensajeria,
-    IConfiguration configuration) : IRecepcionNotificacionService
+    IMensajeriaService mensajeria) : IRecepcionNotificacionService
 {
     public async Task<NotificarFacturaResult> NotificarRecepcionAsync(int idRecepcionDocumento, bool forzar, string? correoOverride = null)
     {
@@ -23,14 +21,17 @@ public class RecepcionNotificacionService(
         if (!forzar && historico.FechaNotificacionCliente is not null)
             return new NotificarFacturaResult { Enviada = false, YaNotificada = true, Destinatario = historico.CorreoNotificacion };
 
-        // A diferencia de Factura/Nota, no hay "cliente" al que notificar -- el
-        // destinatario es el correo interno de cuentas por pagar del negocio.
+        // El destinatario es el correo real del proveedor (emisor del documento),
+        // guardado en sw_cliente -- mismo patrón que Factura/Nota con su cliente.
+        // Antes dependía de un valor de configuración fijo (NotificacionesSettings:CorreoCuentasPorPagar)
+        // que en producción real quedó con un correo de pruebas sin revertir,
+        // mandando todas las notificaciones de Recepción al lugar equivocado.
         var destinatario = correoOverride;
         if (string.IsNullOrWhiteSpace(destinatario))
-            destinatario = configuration["NotificacionesSettings:CorreoCuentasPorPagar"];
+            destinatario = historico.CorreoEmisor;
 
         if (string.IsNullOrWhiteSpace(destinatario))
-            throw new InvalidOperationException("No hay un correo de cuentas por pagar configurado para notificar.");
+            throw new InvalidOperationException("El proveedor no tiene un correo registrado para notificar.");
 
         var entidad = await usuarioRepo.ObtenerEntidadReporteAsync(historico.IdEntidad);
 

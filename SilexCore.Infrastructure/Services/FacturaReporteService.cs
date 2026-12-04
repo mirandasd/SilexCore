@@ -102,6 +102,7 @@ public class FacturaReporteService(
                 clave = factura.Clave,
                 fecha = factura.Fecha,
                 condicion_venta = factura.CondicionVenta,
+                plazo_credito = PlazoCreditoVisible(factura.PlazoCredito),
                 medio_pago = factura.MedioPago,
                 moneda = factura.Moneda,
                 moneda_valor = Formato(factura.MonedaValor),
@@ -135,4 +136,9 @@ public class FacturaReporteService(
     private static string Formato(decimal valor) => valor.ToString("N2", CultureInfo.InvariantCulture);
 
     private static string MonedaTexto(string? moneda) => (moneda ?? "Colones").ToUpperInvariant();
+
+    // Contado guarda plazo_credito en "0" (string no vacío, truthy para Scriban), por eso
+    // no basta con chequear null/"" en la plantilla -- solo se muestra si hay días reales.
+    private static string? PlazoCreditoVisible(string? plazoCredito) =>
+        int.TryParse(plazoCredito, out var dias) && dias > 0 ? plazoCredito : null;
 }

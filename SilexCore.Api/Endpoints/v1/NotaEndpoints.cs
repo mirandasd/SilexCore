@@ -5,6 +5,7 @@ using SilexCore.Domain.Dtos;
 using SilexCore.Domain.Exceptions;
 using SilexCore.Domain.Interfaces.Infraestructura.Persistence;
 using SilexCore.Domain.Interfaces.Infraestructura.Services;
+using SilexCore.Infrastructure.Helpers;
 
 namespace SilexCore.Api.Endpoints.v1;
 
@@ -18,10 +19,13 @@ public class NotaEndpoints : IEndpointModule
 
         // --- CONSULTAS (GET) ---
 
-        // Obtener notas (crédito/débito) por negocio
-        grupo.MapGet("/negocio/{idEntidad:int}", async (int idEntidad, INotaRepository notaRepo) =>
+        // Obtener notas (crédito/débito) por negocio -- sin anio/mes, los últimos 100
+        // (vista normal). Con ambos, consulta histórica completa de ese mes.
+        grupo.MapGet("/negocio/{idEntidad:int}", async (int idEntidad, int? anio, int? mes, INotaRepository notaRepo) =>
         {
-            var notas = await notaRepo.ObtenerNotasPorNegocioAsync(idEntidad);
+            var notas = anio.HasValue && mes.HasValue
+                ? await notaRepo.ObtenerNotasPorNegocioYMesAsync(idEntidad, anio.Value, mes.Value)
+                : await notaRepo.ObtenerNotasPorNegocioAsync(idEntidad);
             return Results.Ok(notas);
         })
         .WithName("ObtenerNotasPorNegocio");
@@ -30,7 +34,7 @@ public class NotaEndpoints : IEndpointModule
 
         // Registrar nota de crédito sobre una factura existente: toma el
         // consecutivo vigente, crea la nota y lo avanza -- todo en una transacción.
-        grupo.MapPost("/", async (RegistrarNotaCreditoRequest nota, INotaRepository notaRepo, IBitacoraService bitacora) =>
+        grupo.MapPost("/", async (RegistrarNotaCreditoRequest nota, INotaRepository notaRepo, INotaEnvioService notaEnvio, IBitacoraService bitacora) =>
         {
             var payload = JsonSerializer.Serialize(nota);
             try
@@ -38,6 +42,21 @@ public class NotaEndpoints : IEndpointModule
                 var resultado = await notaRepo.RegistrarNotaCreditoAsync(nota);
                 await bitacora.RegistrarNegocioBitacoraAsync(
                     $"Nota de crédito registrada: consecutivo {resultado.Consecutivo}, factura {nota.IdFactura}", payload);
+
+                // Envío automático a Hacienda al registrar (igual que el sistema
+                // viejo) -- si falla, la nota queda registrada igual (Pendiente,
+                // reintentable con "Enviar" desde la interfaz); no se le avisa al
+                // usuario en este momento, solo queda en la bitácora de errores.
+                try
+                {
+                    await notaEnvio.EnviarNotaAsync(resultado.IdNota);
+                }
+                catch (Exception ex)
+                {
+                    await bitacora.RegistrarErrorBitacoraAsync(
+                        $"No se pudo enviar automáticamente la nota {resultado.IdNota} a Hacienda al registrarla: {ex.Message}", payload);
+                }
+
                 return Results.Created("/api/nota", resultado);
             }
             catch (Exception ex) when (ex is InvalidOperationException or ErrorExternoException)
@@ -131,5 +150,28 @@ public class NotaEndpoints : IEndpointModule
         })
         .ValidarSiHayCuerpo<NotificarFacturaRequest>()
         .WithName("NotificarNota");
+
+        // Paquete descargable (.zip) con PDF + XML + Respuesta de Hacienda ya
+        // archivados -- mismo criterio que /api/factura/{id}/paquete.
+        grupo.MapGet("/{idNota:int}/paquete", async (int idNota, INotaRepository notaRepo, IArchivoDocumentoService archivos) =>
+        {
+            var historico = await notaRepo.ObtenerHistoricoNotaPorIdAsync(idNota);
+            if (historico is null) return Results.NotFound();
+
+            if (string.IsNullOrWhiteSpace(historico.DocumentoPdf) || !archivos.Existe(historico.DocumentoPdf) ||
+                string.IsNullOrWhiteSpace(historico.DocumentoXml) || !archivos.Existe(historico.DocumentoXml) ||
+                string.IsNullOrWhiteSpace(historico.DocumentoRespuesta) || !archivos.Existe(historico.DocumentoRespuesta))
+            {
+                return Results.Problem("Los archivos de esta nota todavía no están disponibles (PDF/XML/Respuesta).", statusCode: 409);
+            }
+
+            var pdf = await archivos.LeerAsync(historico.DocumentoPdf);
+            var xml = await archivos.LeerAsync(historico.DocumentoXml);
+            var respuesta = await archivos.LeerAsync(historico.DocumentoRespuesta);
+
+            var nombreBase = $"Nota_{historico.Clave ?? historico.Consecutivo ?? idNota.ToString()}";
+            var zip = PaqueteDocumentoHelper.Comprimir(nombreBase, pdf, xml, respuesta);
+            return Results.File(zip, "application/zip", $"{nombreBase}.zip");
+        });
     }
 }

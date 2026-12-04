@@ -66,13 +66,19 @@ public record EnviarFacturaResult
     public string? DetalleFallo { get; init; }
 }
 
-// Resultado de solo CONSULTAR el estado en Hacienda (GET), sin reenviar nada.
+// Resultado de CONSULTAR el estado en Hacienda (GET), sin reenviar nada -- pero si
+// Hacienda ya resolvió el documento (Aceptado/Rechazado) distinto a lo guardado,
+// sí se persiste ese resultado y, si quedó Aceptado, se completa PDF+notificación
+// (ver FacturaEnvioService.ValidarEstadoFacturaAsync).
 public record ValidarFacturaResult
 {
     public string? Clave { get; init; }
     public string? Consecutivo { get; init; }
     public string? Estado { get; init; }
     public string? Mensaje { get; init; }
+    public bool PdfGenerado { get; init; }
+    public bool NotificacionEnviada { get; init; }
+    public string? DetalleFallo { get; init; }
 }
 
 public record FacturaBase1

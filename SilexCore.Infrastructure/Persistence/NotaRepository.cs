@@ -56,6 +56,9 @@ namespace SilexCore.Infrastructure.Persistence
         public Task<IEnumerable<DocumentosPorNegocioResponse>> ObtenerNotasPorNegocioAsync(int idEntidad)
             => sqlExecutor.QueryAsync<DocumentosPorNegocioResponse>("ObtenerNotasPorNegocio", new { IdEntidad = idEntidad }, connectionName: ConnectionNames.Default);
 
+        public Task<IEnumerable<DocumentosPorNegocioResponse>> ObtenerNotasPorNegocioYMesAsync(int idEntidad, int anio, int mes)
+            => sqlExecutor.QueryAsync<DocumentosPorNegocioResponse>("ObtenerNotasPorNegocioYMes", new { IdEntidad = idEntidad, Anio = anio, Mes = mes }, connectionName: ConnectionNames.Default);
+
         public Task<NotaResponse?> ObtenerNotaPorIdAsync(int idNota)
             => sqlExecutor.QueryFirstOrDefaultAsync<NotaResponse?>("ObtenerNotaPorId", new { idNota }, connectionName: ConnectionNames.Default);
 

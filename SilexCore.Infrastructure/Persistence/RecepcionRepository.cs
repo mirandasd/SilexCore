@@ -10,6 +10,9 @@ public class RecepcionRepository(ISqlExecutor sqlExecutor): IRecepcionRepository
     public Task<IEnumerable<DocumentosPorNegocioResponse>> ObtenerRecepcionesPorNegocioAsync(int idEntidad)
         => sqlExecutor.QueryAsync<DocumentosPorNegocioResponse>("ObtenerRecepcionPorNegocio", new { IdEntidad = idEntidad }, connectionName: ConnectionNames.Default);
 
+    public Task<IEnumerable<DocumentosPorNegocioResponse>> ObtenerRecepcionesPorNegocioYMesAsync(int idEntidad, int anio, int mes)
+        => sqlExecutor.QueryAsync<DocumentosPorNegocioResponse>("ObtenerRecepcionPorNegocioYMes", new { IdEntidad = idEntidad, Anio = anio, Mes = mes }, connectionName: ConnectionNames.Default);
+
     public Task<int?> ValidarClaveRecepcionDeDocumentoAsync(string clave)
         => sqlExecutor.QueryFirstOrDefaultAsync<int?>("ValidarClaveRecepcionDeDocumento", new { clave }, connectionName: ConnectionNames.Default);
 

@@ -6,6 +6,10 @@ public interface INotaRepository
 {
     Task<RegistrarNotaCreditoResult> RegistrarNotaCreditoAsync(RegistrarNotaCreditoRequest nota);
     Task<IEnumerable<DocumentosPorNegocioResponse>> ObtenerNotasPorNegocioAsync(int idEntidad);
+
+    // Consulta histórica sin el límite de 100 filas de ObtenerNotasPorNegocioAsync --
+    // para encontrar documentos viejos que ya salieron de la ventana reciente.
+    Task<IEnumerable<DocumentosPorNegocioResponse>> ObtenerNotasPorNegocioYMesAsync(int idEntidad, int anio, int mes);
     Task<NotaResponse?> ObtenerNotaPorIdAsync(int idNota);
 
     Task<(int RowsAffected, string Mensaje)> GuardarHistoricoNotaAsync(

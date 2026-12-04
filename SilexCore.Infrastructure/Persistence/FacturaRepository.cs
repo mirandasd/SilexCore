@@ -12,6 +12,9 @@ public class FacturaRepository(ISqlExecutor sqlExecutor): IFacturaRepository
     public Task<IEnumerable<DocumentosPorNegocioResponse>> ObtenerFacturasPorNegocioAsync(int idEntidad)
         => sqlExecutor.QueryAsync<DocumentosPorNegocioResponse>("ObtenerFacturasPorNegocio", new { IdEntidad = idEntidad }, connectionName: ConnectionNames.Default);
 
+    public Task<IEnumerable<DocumentosPorNegocioResponse>> ObtenerFacturasPorNegocioYMesAsync(int idEntidad, int anio, int mes)
+        => sqlExecutor.QueryAsync<DocumentosPorNegocioResponse>("ObtenerFacturasPorNegocioYMes", new { IdEntidad = idEntidad, Anio = anio, Mes = mes }, connectionName: ConnectionNames.Default);
+
     public Task<IEnumerable<FacturaPorConsecutivoResponse>> ObtenerFacturaPorConsecutivoYNegocioAsync(int idEntidad, string consecutivo)
         => sqlExecutor.QueryAsync<FacturaPorConsecutivoResponse>("ObtenerFacturaPorConsecutivo", new { IdEntidad = idEntidad, Consecutivo = consecutivo }, connectionName: ConnectionNames.Default);
 
@@ -23,6 +26,9 @@ public class FacturaRepository(ISqlExecutor sqlExecutor): IFacturaRepository
 
     public Task<IEnumerable<DetalleFacturaResponse>> ObtenerDetalleFacturaPorIdAsync(int idFactura)
         => sqlExecutor.QueryAsync<DetalleFacturaResponse>("ObtenerDetallePorIdFactura", new { IdFactura = idFactura }, connectionName: ConnectionNames.Default);
+
+    public Task<IEnumerable<DetalleFacturaResponse>> ObtenerDetalleFacturaParaNotaPorIdAsync(int idFactura)
+        => sqlExecutor.QueryAsync<DetalleFacturaResponse>("ObtenerDetalleFacturaParaNotaPorId", new { IdFactura = idFactura }, connectionName: ConnectionNames.Default);
 
     public Task<HistoricoFacturaDto?> ObtenerHistoricoFacturaPorIdAsync(int idFactura)
         => sqlExecutor.QueryFirstOrDefaultAsync<HistoricoFacturaDto?>("ObtenerHistoricoFacturaPorId", new { pIdFactura = idFactura }, connectionName: ConnectionNames.Default);
