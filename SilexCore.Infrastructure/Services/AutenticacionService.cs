@@ -2,6 +2,7 @@ using Karin.AuthService.Client.Interface;
 using Microsoft.Extensions.Configuration;
 using SilexCore.Domain.Dtos;
 using SilexCore.Domain.Interfaces.Infraestructura.Services;
+using SilexCore.Infrastructure.Helpers;
 
 namespace SilexCore.Infrastructure.Services;
 
@@ -43,7 +44,7 @@ public class AutenticacionService(IAuthServiceClient authServiceClient, IConfigu
         if (response.IsSuccessStatusCode && response.Content is not null)
             return (true, "Identidad creada correctamente.", response.Content.UsuarioId);
 
-        return (false, response.Error?.Message ?? "No se pudo registrar el usuario en el servicio de autenticación.", null);
+        return (false, RefitErrorHelper.ExtraerDetalle(response.Error, response.ReasonPhrase), null);
     }
 
     public async Task<(bool Exito, string Mensaje)> CambiarPasswordAsync(CambiarPasswordRequest request)
@@ -52,7 +53,7 @@ public class AutenticacionService(IAuthServiceClient authServiceClient, IConfigu
         if (response.IsSuccessStatusCode && response.Content is not null)
             return (true, response.Content.Mensaje);
 
-        return (false, response.Error?.Message ?? "No se pudo cambiar la contraseña.");
+        return (false, RefitErrorHelper.ExtraerDetalle(response.Error, response.ReasonPhrase));
     }
 
     public async Task<(bool Exito, string Mensaje)> SolicitarRecuperacionPasswordAsync(OlvidePasswordRequest request)
@@ -76,7 +77,7 @@ public class AutenticacionService(IAuthServiceClient authServiceClient, IConfigu
         if (response.IsSuccessStatusCode && response.Content is not null)
             return (true, response.Content.Mensaje);
 
-        return (false, response.Error?.Message ?? "No se pudo restablecer la contraseña.");
+        return (false, RefitErrorHelper.ExtraerDetalle(response.Error, response.ReasonPhrase));
     }
 
     public async Task<bool> CerrarSesionAsync()

@@ -18,7 +18,12 @@ public static class RefitErrorHelper
 {
     private record ErrorBody(
         [property: JsonPropertyName("mensaje")] string? Mensaje,
-        [property: JsonPropertyName("message")] string? Message);
+        [property: JsonPropertyName("message")] string? Message,
+        // AuthService (ej. /changePassword) devuelve el mensaje genérico "No se pudo
+        // cambiar la contraseña." en `mensaje` y el motivo real (ej. "Passwords must
+        // have at least one non alphanumeric character") en este arreglo -- sin
+        // leerlo, la persona nunca sabe qué regla de la contraseña le falló.
+        [property: JsonPropertyName("errores")] IReadOnlyList<string>? Errores);
 
     public static string ExtraerDetalle(ApiExceptionBase? error, string? reasonPhrase)
     {
@@ -29,8 +34,12 @@ public static class RefitErrorHelper
             try
             {
                 var cuerpo = JsonSerializer.Deserialize<ErrorBody>(apiError.Content, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-                if (!string.IsNullOrWhiteSpace(cuerpo?.Mensaje)) return cuerpo.Mensaje;
+                var detalle = cuerpo?.Errores is { Count: > 0 } ? string.Join(" ", cuerpo.Errores) : null;
+
+                if (!string.IsNullOrWhiteSpace(cuerpo?.Mensaje))
+                    return detalle is null ? cuerpo.Mensaje : $"{cuerpo.Mensaje} {detalle}";
                 if (!string.IsNullOrWhiteSpace(cuerpo?.Message)) return cuerpo.Message;
+                if (detalle is not null) return detalle;
             }
             catch (JsonException)
             {
